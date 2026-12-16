@@ -31,3 +31,9 @@ png(B('logo.svg'), 560, `${P}/logo.png`);       // email header (shown at 280px)
 png(B('logo-dark.svg'), 560, `${P}/logo-dark.png`);
 png(canvas(96, B('mark-small.svg'), 96), 64, `${P}/favicon.png`);
 png(canvas(1024, dark, 640, NAVY), 180, `${P}/apple-touch-icon.png`);
+// web app: iPhone home-screen icon and install icons (opaque navy, so iOS never fills black)
+const W = path.join(repo, 'mobile/public');
+png(canvas(1024, dark, 640, NAVY), 180, `${W}/apple-touch-icon.png`);
+png(canvas(1024, dark, 640, NAVY), 192, `${W}/icon-192.png`);
+png(canvas(1024, dark, 640, NAVY), 512, `${W}/icon-512.png`);
+png(canvas(1024, dark, 560, NAVY), 512, `${W}/icon-maskable-512.png`);
