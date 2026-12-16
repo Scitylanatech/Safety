@@ -199,7 +199,7 @@ export default function SosScreen() {
 function Step({ done, pending, label }: { done: boolean; pending: boolean; label: string }) {
   return (
     <View style={st.row}>
-      <Text style={[st.dot, { color: done ? colors.green : pending ? colors.amber : colors.muted }]}>{done ? '✓' : pending ? '…' : '•'}</Text>
+      <Text style={[st.dot, { color: done ? colors.mint : pending ? colors.amber : colors.muted }]}>{done ? '✓' : pending ? '…' : '•'}</Text>
       <Text style={st.label}>{label}</Text>
     </View>
   );

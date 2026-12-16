@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0B0F14",
+        "backgroundColor": "#0B1220",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -37,12 +37,22 @@
       "output": "single",
       "name": "SafeNg",
       "shortName": "SafeNg",
-      "themeColor": "#0B0F14",
-      "backgroundColor": "#0B0F14",
-      "display": "standalone"
+      "themeColor": "#0B1220",
+      "backgroundColor": "#0B1220",
+      "display": "standalone",
+      "description": "Stay safe on every ride: vehicle checks, one-press SOS and crime reports."
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1220"
+        }
+      ],
       [
         "expo-camera",
         {

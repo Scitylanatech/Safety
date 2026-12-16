@@ -17,6 +17,10 @@ One codebase runs as a **web app** (shareable link, installable to the home scre
 | **Email verification (optional)** | Users verify their email with a 6-digit code sent to their inbox. Their name and SOS contacts are then backed up and restored on a new phone. The code word is never uploaded. Nobody has to sign in to use SOS. (Sign in with Google is also supported once configured.) |
 | **Offline fallback** | If the server can't be reached, the phone's SMS app opens with the alert pre-filled. |
 
+## Logo and colours
+
+The Safeng logo (shield with a connected-dots S) is in [`brand/`](brand/) as SVG. Colours: mint `#3EE6B5` on navy `#0B1220`, with red `#E5322D` kept for SOS and danger. App icons, the splash screen and favicons are made from the SVGs with `brand/make-assets.js`.
+
 ## Admin dashboard
 
 Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).

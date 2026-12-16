@@ -1,6 +1,8 @@
 // Server-rendered pages that SOS contacts open from the SMS link. No login: the
 // unguessable id in the URL is the access token, so never list or index these.
 
+import { iconLinks, markSvg } from './brand.js';
+
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -13,20 +15,23 @@ function layout(title, body, { refresh } = {}) {
 <meta name="robots" content="noindex,nofollow">
 ${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
 <title>${esc(title)}</title>
+${iconLinks}
 <style>
-  :root{color-scheme:light dark;--red:#d92d20;--muted:#667085}
+  :root{color-scheme:light dark;--red:#d92d20;--muted:#667085;--navy:#0e1a2b}
   body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px;max-width:720px;margin-inline:auto}
   h1{font-size:1.4rem;margin:.2em 0}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.1rem;letter-spacing:-.02em;margin-bottom:12px}
   .banner{background:var(--red);color:#fff;padding:14px 16px;border-radius:10px;font-weight:600}
   .ok{background:#12b76a}
   section{margin-top:20px}
   h2{font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px}
-  a.btn{display:inline-block;padding:10px 14px;border-radius:8px;background:#1570ef;color:#fff;text-decoration:none;margin:4px 6px 4px 0}
+  a.btn{display:inline-block;padding:10px 14px;border-radius:8px;background:var(--navy);color:#fff;text-decoration:none;margin:4px 6px 4px 0}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
   .grid figure{margin:0}.grid img{width:100%;border-radius:8px;display:block}
   figcaption,.muted{color:var(--muted);font-size:.85rem}
   li{margin-bottom:8px} audio{width:100%}
-</style></head><body>${body}</body></html>`;
+  @media (prefers-color-scheme:dark){a.btn{background:#3ee6b5;color:#0b1220}}
+</style></head><body><div class="brand">${markSvg(26)}safeng</div>${body}</body></html>`;
 }
 
 function photosHtml(photos = []) {

@@ -38,7 +38,7 @@ type ButtonProps = {
 };
 export function Button({ title, onPress, variant = 'primary', disabled, loading, style }: ButtonProps) {
   const bg = {
-    primary: colors.blue,
+    primary: colors.mint,
     danger: colors.red,
     success: colors.green,
     secondary: colors.surfaceAlt,
@@ -56,7 +56,11 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={colors.text} /> : <Text style={styles.buttonText}>{title}</Text>}
+      {loading ? (
+        <ActivityIndicator color={variant === 'primary' ? colors.onMint : colors.text} />
+      ) : (
+        <Text style={[styles.buttonText, variant === 'primary' && { color: colors.onMint }]}>{title}</Text>
+      )}
     </Pressable>
   );
 }
@@ -102,13 +106,13 @@ export function Toggle({ label, hint, value, onChange }: { label: string; hint?:
         <Text style={styles.p}>{label}</Text>
         {hint ? <Text style={styles.hint}>{hint}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.green, false: colors.border }} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.mint, false: colors.border }} />
     </View>
   );
 }
 
 export function Banner({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' | 'danger' | 'success' }) {
-  const c = { info: colors.blue, warn: colors.amber, danger: colors.red, success: colors.green }[tone];
+  const c = { info: colors.mint, warn: colors.amber, danger: colors.red, success: colors.green }[tone];
   return (
     <View style={[styles.banner, { borderColor: c, backgroundColor: c + '22' }]}>
       <Text style={[styles.p, { color: colors.text }]}>{children}</Text>
@@ -120,10 +124,10 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.chip, selected && { backgroundColor: colors.red, borderColor: colors.red }]}
+      style={[styles.chip, selected && { backgroundColor: colors.mint, borderColor: colors.mint }]}
       accessibilityState={{ selected }}
     >
-      <Text style={{ color: colors.text, fontWeight: selected ? '700' : '500' }}>{label}</Text>
+      <Text style={{ color: selected ? colors.onMint : colors.text, fontWeight: selected ? '700' : '500' }}>{label}</Text>
     </Pressable>
   );
 }

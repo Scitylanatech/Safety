@@ -1,5 +1,6 @@
 // Email delivery. EMAIL_PROVIDER = console | brevo | resend | smtp.
 // "console" only logs the email (handy before a provider is set up).
+import { PUBLIC_BASE } from './brand.js';
 const provider = (process.env.EMAIL_PROVIDER || 'console').toLowerCase();
 const FROM_EMAIL = process.env.EMAIL_FROM || 'no-reply@safeng.local';
 const FROM_NAME = process.env.EMAIL_FROM_NAME || 'SafeNg';
@@ -51,9 +52,11 @@ export async function sendEmail(msg) {
 export function codeEmail(code) {
   const text = `Your SafeNg verification code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, you can ignore this email. Nobody from SafeNg will ever ask you for this code.`;
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;padding:24px;color:#101828">
-  <h2 style="margin:0 0 8px">🛡️ SafeNg</h2>
+  ${PUBLIC_BASE
+    ? `<img src="${PUBLIC_BASE}/brand/logo.png" width="200" height="50" alt="SafeNg" style="display:block;border:0;margin:0 0 20px">`
+    : '<h2 style="margin:0 0 16px;color:#0E1A2B">SafeNg</h2>'}
   <p>Your verification code is:</p>
-  <p style="font-size:32px;font-weight:800;letter-spacing:8px;margin:16px 0">${code}</p>
+  <p style="font-size:32px;font-weight:800;letter-spacing:8px;margin:16px 0;padding:12px 16px;background:#0B1220;color:#3EE6B5;border-radius:10px;display:inline-block">${code}</p>
   <p style="color:#475467">It expires in 10 minutes. If you didn't ask for this, you can ignore this email.<br>Nobody from SafeNg will ever ask you for this code.</p>
 </div>`;
   return { subject: `${code} is your SafeNg code`, text, html };

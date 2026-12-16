@@ -3,6 +3,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
+import { iconLinks, markSvg } from './brand.js';
 import {
   MIN_PASSWORD,
   ROLES,
@@ -85,14 +86,16 @@ function page(res, { title, active, body, refresh, head = '' }) {
 <meta name="robots" content="noindex,nofollow">
 ${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
 <title>${esc(title)} · SafeNg Admin</title>
+${iconLinks}
 ${head}
 <style>
-  :root{--bg:#0b0f14;--surface:#141a22;--alt:#1c2430;--border:#2a3442;--text:#f2f4f7;--muted:#98a2b3;--red:#e5322d;--green:#12b76a;--amber:#f79009;--blue:#2e90fa}
+  :root{--bg:#0b1220;--surface:#121b2c;--alt:#1a2538;--border:#2a3750;--text:#f2f4f7;--muted:#98a2b3;--mint:#3ee6b5;--navy:#0b1220;--red:#e5322d;--green:#12b76a;--amber:#f79009;--blue:#2e90fa}
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-  a{color:var(--blue)}
+  a{color:var(--mint)}
   header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:1000}
-  header strong{font-size:17px;margin-right:8px}
+  header .brand{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;letter-spacing:-.02em;margin-right:8px;color:var(--text);text-decoration:none}
+  header .brand small{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mint)}
   header nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
   header nav a{color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:8px}
   header nav a.on{color:var(--text);background:var(--alt)}
@@ -112,19 +115,19 @@ ${head}
   .b-red{background:var(--red);color:#fff}.b-green{background:#0b3d2a;color:#6ce9a6}.b-amber{background:#4a2c05;color:#fec84b}.b-blue{background:#102a56;color:#84caff}
   .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
   .filters a{padding:6px 12px;border-radius:999px;border:1px solid var(--border);color:var(--text);text-decoration:none;font-size:14px}
-  .filters a.on{background:var(--red);border-color:var(--red)}
+  .filters a.on{background:var(--mint);border-color:var(--mint);color:var(--navy);font-weight:600}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
   .grid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block}
   .grid figure{margin:0} figcaption{font-size:12px;color:var(--muted);margin-top:4px}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:14px} @media(max-width:800px){.two{grid-template-columns:1fr}}
   input,select,textarea,button{font:inherit;color:var(--text);background:var(--alt);border:1px solid var(--border);border-radius:8px;padding:8px 10px}
-  textarea{width:100%;min-height:70px} button{cursor:pointer;background:var(--blue);border-color:var(--blue);font-weight:600}
-  button.danger{background:var(--red);border-color:var(--red)} button.plain{background:transparent;border-color:var(--border)}
+  textarea{width:100%;min-height:70px} button{cursor:pointer;background:var(--mint);border-color:var(--mint);color:var(--navy);font-weight:600}
+  button.danger{background:var(--red);border-color:var(--red);color:#fff} button.plain{background:transparent;border-color:var(--border);color:var(--text)}
   form.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   audio{width:100%;max-width:420px} ul.notes{padding-left:18px} .notes li{margin-bottom:6px}
   .thumb{width:44px;height:44px;object-fit:cover;border-radius:6px}
 </style></head><body>
-<header><strong>🛡️ SafeNg Admin</strong>
+<header><a class="brand" href="/admin">${markSvg(28)}safeng <small>Admin</small></a>
 <nav>${NAV.filter(([, , role]) => can(res.locals.user, role))
     .map(([href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${label}</a>`)
     .join('')}</nav>
@@ -205,11 +208,11 @@ export function adminRouter() {
   // --- auth ---
   const loginPage = (res, error, email) =>
     res.type('html').send(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>SafeNg Admin login</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f14;color:#f2f4f7;font:16px system-ui,sans-serif}
-form{background:#141a22;border:1px solid #2a3442;border-radius:14px;padding:28px;width:min(360px,90vw)}h1{font-size:20px;margin:0 0 16px}
-input,button{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #2a3442;background:#1c2430;color:#f2f4f7;margin-bottom:12px}
-button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.err{color:#fda29b;margin:0 0 12px}</style></head>
-<body><form method="post" action="/admin/login"><h1>🛡️ SafeNg Admin</h1>${error ? `<p class="err">${esc(error)}</p>` : ''}
+<title>SafeNg Admin login</title>${iconLinks}<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#f2f4f7;font:16px system-ui,sans-serif}
+form{background:#121b2c;border:1px solid #2a3750;border-radius:14px;padding:28px;width:min(360px,90vw)}h1{display:flex;align-items:center;gap:10px;font-size:22px;letter-spacing:-.02em;margin:0 0 20px}h1 small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#3ee6b5}
+input,button{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #2a3750;background:#1a2538;color:#f2f4f7;margin-bottom:12px}
+button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cursor:pointer}.err{color:#fda29b;margin:0 0 12px}</style></head>
+<body><form method="post" action="/admin/login"><h1>${markSvg(36)}safeng <small>Admin</small></h1>${error ? `<p class="err">${esc(error)}</p>` : ''}
 <input type="email" name="email" placeholder="Email" autocomplete="username" value="${esc(email || '')}" ${email ? '' : 'autofocus'} required>
 <input type="password" name="password" placeholder="Password" autocomplete="current-password" ${email ? 'autofocus' : ''} required>
 <button>Log in</button></form></body></html>`);

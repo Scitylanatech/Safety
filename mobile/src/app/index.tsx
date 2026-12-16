@@ -31,7 +31,7 @@ export default function Home() {
       <Card onPress={() => router.push('/ride')}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <H2>{rideActive ? 'On a ride' : 'Getting into a car?'}</H2>
-          {rideActive ? <Text style={{ color: colors.green, fontWeight: '700' }}>● Active</Text> : null}
+          {rideActive ? <Text style={{ color: colors.mint, fontWeight: '700' }}>● Active</Text> : null}
         </View>
         <P muted>
           {rideActive

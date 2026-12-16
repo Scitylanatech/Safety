@@ -1,6 +1,6 @@
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
 import { useCodeWordListener } from '@/hooks/useCodeWordListener';
@@ -16,12 +16,22 @@ function CodeWordGuard() {
   return null;
 }
 
+/** Logo mark + wordmark for the home screen header. */
+function BrandTitle() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityRole="header" accessibilityLabel="SafeNg">
+      <Image source={require('../../assets/mark.png')} style={{ width: 28, height: 28 }} />
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '700', letterSpacing: -0.5 }}>safeng</Text>
+    </View>
+  );
+}
+
 function Root() {
   const { loaded } = useApp();
   if (!loaded) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}>
-        <ActivityIndicator color={colors.red} />
+        <ActivityIndicator color={colors.mint} />
       </View>
     );
   }
@@ -38,7 +48,7 @@ function Root() {
           headerShadowVisible: false,
         }}
       >
-        <Stack.Screen name="index" options={{ title: 'SafeNg' }} />
+        <Stack.Screen name="index" options={{ title: 'SafeNg', headerTitle: () => <BrandTitle /> }} />
         <Stack.Screen name="onboarding" options={{ title: 'Set up SafeNg', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="contacts" options={{ title: 'SOS contacts' }} />
         <Stack.Screen name="ride/index" options={{ title: 'Ride check' }} />

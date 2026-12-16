@@ -177,7 +177,7 @@ function History() {
             {r.category} · {formatTime(r.createdAt)}
           </P>
           {r.status === 'sent' ? (
-            <Text style={{ color: colors.green }}>Sent</Text>
+            <Text style={{ color: colors.mint }}>Sent</Text>
           ) : (
             <Pressable
               disabled={busy === r.id}

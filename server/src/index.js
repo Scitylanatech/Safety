@@ -11,10 +11,11 @@ import { incidentPage, ridePage } from './pages.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
+import { PUBLIC_BASE } from './brand.js';
 
 const PORT = Number(process.env.PORT || 4000);
 // The address contacts open from their SMS. Must be reachable from the internet in production.
-const CONFIGURED_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+const CONFIGURED_URL = PUBLIC_BASE;
 // Links in SMS must point at the public address. Use the configured one, else the address the request came in on.
 const publicUrl = (req) => CONFIGURED_URL || `${req.protocol}://${req.get('host')}`;
 const MAX_CONTACTS = 5;
@@ -253,6 +254,9 @@ app.get('/r/:id', (req, res) => {
 
 // Files have random names, so this only serves what someone was given a link to.
 app.use('/media', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', maxAge: '1h' }));
+
+// Logo images for emails, favicons and the admin dashboard.
+app.use('/brand', express.static(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../public/brand'), { index: false, maxAge: '7d' }));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 

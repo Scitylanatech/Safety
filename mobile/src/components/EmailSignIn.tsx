@@ -86,10 +86,10 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
       <Button title="Verify" variant="success" onPress={verify} loading={busy} disabled={code.length !== 6} style={{ marginTop: space(2) }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space(3) }}>
         <Pressable onPress={() => (setStep('email'), setError(undefined))} hitSlop={8}>
-          <Text style={{ color: colors.blue }}>Change email</Text>
+          <Text style={{ color: colors.mint }}>Change email</Text>
         </Pressable>
         <Pressable onPress={send} disabled={resendIn > 0 || busy} hitSlop={8}>
-          <Text style={{ color: resendIn > 0 ? colors.muted : colors.blue }}>{resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'}</Text>
+          <Text style={{ color: resendIn > 0 ? colors.muted : colors.mint }}>{resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'}</Text>
         </Pressable>
       </View>
     </View>

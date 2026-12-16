@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="140" viewBox="0 0 560 140" fill="none">
+<g transform="translate(0 0) scale(1.4583)">
+<path d="M48 6 L82 18 V46 C82 68 66 83 48 90 C30 83 14 68 14 46 V18 Z" fill="#3EE6B5"/>
+<path d="M63 33 C62 27 56 25 48 25 C40 25 34 28.5 34 35 C34 41.5 40 43.5 48 45.5 C56 47.5 62 50 62 57 C62 63.5 56 67 48 67 C40 67 34.5 64 33 58" stroke="#0B1220" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<circle cx="63" cy="33" r="4.5" fill="#0B1220"/><circle cx="33" cy="58" r="4.5" fill="#0B1220"/>
+</g>
+<text x="160" y="88" font-family="Space Grotesk" font-weight="700" font-size="96" letter-spacing="-2.9" fill="#FFFFFF">safeng</text>
+<text x="165" y="122" font-family="Space Grotesk" font-weight="500" font-size="16" letter-spacing="5.1" fill="#3EE6B5">SECURITY PLATFORM</text>
+</svg>

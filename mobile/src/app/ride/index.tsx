@@ -46,7 +46,7 @@ export default function RideScreen() {
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <H2>{active ? 'Current ride' : 'Last ride'}</H2>
-          <Text style={{ color: active ? colors.green : colors.muted, fontWeight: '700' }}>{active ? '● Active' : 'Ended'}</Text>
+          <Text style={{ color: active ? colors.mint : colors.muted, fontWeight: '700' }}>{active ? '● Active' : 'Ended'}</Text>
         </View>
         <P muted>
           Started {formatTime(ride.createdAt)}
