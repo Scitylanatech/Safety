@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 const HOLD_MS = 1500;
 
 /** Press-and-hold so the alarm is fast but not triggered by a pocket tap. */
-export function HoldToSos({ onTrigger }: { onTrigger: () => void }) {
+export function HoldToSos({ onTrigger, size = SIZE }: { onTrigger: () => void; size?: number }) {
   const t = useT();
   const progress = useRef(new Animated.Value(0)).current;
   const anim = useRef<Animated.CompositeAnimation | null>(null);
@@ -37,11 +37,11 @@ export function HoldToSos({ onTrigger }: { onTrigger: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={t('hold.a11yLabel')}
         accessibilityHint={t('hold.a11yHint')}
-        style={s.button}
+        style={[s.button, size !== SIZE && { width: size, height: size, borderRadius: size / 2, borderWidth: Math.round(size / 26) }]}
       >
         <Animated.View style={[s.fill, { height: fill }]} />
-        <Text style={s.big}>SOS</Text>
-        <Text style={s.small}>{t('hold.small')}</Text>
+        <Text style={[s.big, size !== SIZE && { fontSize: Math.round(size * 0.26) }]}>SOS</Text>
+        <Text style={[s.small, size < 160 && { fontSize: 12 }]}>{t('hold.small')}</Text>
       </Pressable>
     </View>
   );

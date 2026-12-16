@@ -1,24 +1,41 @@
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
-import { useEffect, useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { CameraCapture } from '@/components/CameraCapture';
+import { HoldToSos } from '@/components/HoldToSos';
 import { MediaImage } from '@/components/MediaImage';
 import { Banner, Button, Card, Chip, Field, H2, P, Screen, Toggle } from '@/components/ui';
+import { en, type Key } from '@/i18n/en';
+import { useT } from '@/i18n';
 import { submitReport } from '@/lib/api';
+import { emergencyFor } from '@/lib/countries';
 import { getFix, withAddress } from '@/lib/location';
 import { persistMedia } from '@/lib/media';
-import type { GeoPoint, Report } from '@/lib/types';
+import type { EmergencyType, GeoPoint, Report } from '@/lib/types';
 import { formatDuration, formatTime, mapsLink, uid } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
-const CATEGORIES = ['One-chance', 'Robbery', 'Kidnapping', 'Assault', 'Theft', 'Suspicious vehicle', 'Harassment', 'Other'];
+// Category ids. The report is stored and sent with the English name, which is what the admin dashboard reads.
+const CATEGORIES = ['one_chance', 'kidnapping', 'robbery', 'sexual_assault', 'domestic_violence', 'assault', 'theft', 'vehicle', 'harassment', 'other'] as const;
+type Category = (typeof CATEGORIES)[number];
+const catKey = (c: Category) => `report.cat.${c}` as Key;
+/** The emergency type an SOS from this report starts with. Unmatched categories let the person pick on the SOS screen. */
+const SOS_TYPE: Partial<Record<Category, EmergencyType>> = {
+  one_chance: 'one_chance',
+  kidnapping: 'kidnapping',
+  robbery: 'robbery',
+  sexual_assault: 'sexual_assault',
+  domestic_violence: 'domestic_violence',
+};
 const MAX_PHOTOS = 6;
 
 export default function ReportScreen() {
   const app = useApp();
+  const t = useT();
   const [id] = useState(uid);
-  const [category, setCategory] = useState('One-chance');
+  const [category, setCategory] = useState<Category>('one_chance');
   const [description, setDescription] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
   const [audio, setAudio] = useState<string>();
@@ -43,14 +60,41 @@ export default function ReportScreen() {
   const toggleRecording = async () => {
     if (recState.isRecording) {
       await recorder.stop();
-      if (recorder.uri) setAudio(await persistMedia(recorder.uri, `reports/${id}`, Platform.OS === 'web' ? 'audio.webm' : 'audio.m4a'));
-      return;
+      if (!recorder.uri) return;
+      const saved = await persistMedia(recorder.uri, `reports/${id}`, Platform.OS === 'web' ? 'audio.webm' : 'audio.m4a');
+      setAudio(saved);
+      return saved;
     }
     const perm = await requestRecordingPermissionsAsync();
-    if (!perm.granted) return alert('Microphone permission is needed to record audio.');
+    if (!perm.granted) return alert(t('report.micNeeded'));
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await recorder.prepareToRecordAsync();
     recorder.record();
+  };
+
+  const draft = (audioUri = audio): Report => ({
+    id,
+    category: en[catKey(category)],
+    description: description.trim(),
+    occurredAt: startedAt,
+    createdAt: Date.now(),
+    location,
+    photos,
+    audio: audioUri,
+    anonymous,
+    status: 'pending',
+  });
+
+  // In danger while reporting: alert contacts at once. What was filled in so far is kept on the phone
+  // (with any recording stopped and saved) so it can be finished and sent later from "Your reports".
+  const sosStarted = useRef(false);
+  const startSos = async () => {
+    if (sosStarted.current) return;
+    sosStarted.current = true;
+    router.push({ pathname: '/sos', params: { trigger: 'button', type: SOS_TYPE[category] ?? '' } });
+    const recorded = recState.isRecording ? await toggleRecording().catch(() => undefined) : undefined;
+    const audioUri = recorded ?? audio;
+    if (description.trim() || photos.length || audioUri) app.saveReport(draft(audioUri));
   };
 
   const send = async () => {
@@ -58,7 +102,7 @@ export default function ReportScreen() {
     setSending(true);
     const report: Report = {
       id,
-      category,
+      category: en[catKey(category)],
       description: description.trim(),
       occurredAt: startedAt,
       createdAt: Date.now(),
@@ -83,12 +127,8 @@ export default function ReportScreen() {
   if (result) {
     return (
       <Screen>
-        <Banner tone={result === 'sent' ? 'success' : 'warn'}>
-          {result === 'sent'
-            ? 'Report sent. Thank you for helping keep others safe.'
-            : 'No connection. The report is saved on your phone. Resend it from the history below.'}
-        </Banner>
-        <Banner tone="danger">If you are still in danger, call 112 or use the SOS button.</Banner>
+        <Banner tone={result === 'sent' ? 'success' : 'warn'}>{result === 'sent' ? t('report.sent') : t('report.pending')}</Banner>
+        <DangerPanel onSos={startSos} />
         <History />
       </Screen>
     );
@@ -96,32 +136,34 @@ export default function ReportScreen() {
 
   return (
     <Screen>
+      <DangerPanel onSos={startSos} />
+
       <Card>
-        <H2>What happened?</H2>
+        <H2>{t('report.what')}</H2>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginTop: space(2) }}>
           {CATEGORIES.map((c) => (
-            <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+            <Chip key={c} label={t(catKey(c))} selected={category === c} onPress={() => setCategory(c)} />
           ))}
         </View>
       </Card>
 
       <Card>
         <P muted>
-          📍 {locating ? 'Getting location…' : location ? location.address ?? mapsLink(location) : 'Location unavailable'}
+          📍 {locating ? t('report.gettingLocation') : location ? location.address ?? mapsLink(location) : t('report.noLocation')}
           {'\n'}🕒 {formatTime(startedAt)}
         </P>
       </Card>
 
       <Field
-        label="Details (optional)"
+        label={t('report.details')}
         value={description}
         onChangeText={setDescription}
         multiline
-        placeholder="Vehicle, plate, number of people, which way they went…"
+        placeholder={t('report.detailsPlaceholder')}
       />
 
       <Card>
-        <H2>Evidence</H2>
+        <H2>{t('report.evidence')}</H2>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2), marginVertical: space(3) }}>
           {photos.map((p) => (
             <MediaImage key={p} uri={p} style={{ width: 84, height: 84, borderRadius: 8 }} />
@@ -132,26 +174,26 @@ export default function ReportScreen() {
               style={{ width: 84, height: 84, borderRadius: 8, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.muted, alignItems: 'center', justifyContent: 'center' }}
             >
               <Text style={{ color: colors.text, fontSize: 28 }}>+</Text>
-              <Text style={{ color: colors.muted, fontSize: 12 }}>Photo</Text>
+              <Text style={{ color: colors.muted, fontSize: 12 }}>{t('report.photo')}</Text>
             </Pressable>
           ) : null}
         </View>
         <Button
-          title={recState.isRecording ? `Stop recording ${formatDuration(recState.durationMillis)}` : audio ? 'Re-record audio' : 'Record audio'}
+          title={recState.isRecording ? t('report.stopRecording', { time: formatDuration(recState.durationMillis) }) : audio ? t('report.reRecord') : t('report.record')}
           variant={recState.isRecording ? 'danger' : 'secondary'}
           onPress={toggleRecording}
         />
-        {audio && !recState.isRecording ? <P muted style={{ marginTop: space(2) }}>✓ Audio attached</P> : null}
+        {audio && !recState.isRecording ? <P muted style={{ marginTop: space(2) }}>{t('report.audioAttached')}</P> : null}
       </Card>
 
-      <Toggle label="Report anonymously" hint="Your name will not be attached." value={anonymous} onChange={setAnonymous} />
-      <Button title="Send report" variant="danger" onPress={send} loading={sending} />
+      <Toggle label={t('report.anonymous')} hint={t('report.anonymousHint')} value={anonymous} onChange={setAnonymous} />
+      <Button title={t('report.send')} variant="danger" onPress={send} loading={sending} />
       <History />
 
       <Modal visible={camera} animationType="slide" onRequestClose={() => setCamera(false)}>
         <CameraCapture
-          title="Evidence photo"
-          instructions="Vehicles, plates, faces, injuries or the scene."
+          title={t('report.cameraTitle')}
+          instructions={t('report.cameraHelp')}
           onCancel={() => setCamera(false)}
           onCapture={async (temp) => {
             setCamera(false);
@@ -164,20 +206,48 @@ export default function ReportScreen() {
   );
 }
 
+/** Top of the report screen: someone reporting may still be in danger, so SOS is one hold away. */
+function DangerPanel({ onSos }: { onSos: () => void }) {
+  const app = useApp();
+  const t = useT();
+  const emergency = emergencyFor(app.profile.country);
+  if (app.incident && !app.incident.resolvedAt) {
+    return (
+      <Card onPress={() => router.push('/sos')} style={{ backgroundColor: colors.redDark, borderColor: colors.red }}>
+        <H2>{t('home.sosActiveTitle')}</H2>
+        <P>{t('home.sosActiveBody')}</P>
+      </Card>
+    );
+  }
+  return (
+    <Card style={{ borderColor: colors.red, flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+      <View style={{ flex: 1, gap: space(1) }}>
+        <H2>{t('report.dangerTitle')}</H2>
+        <P muted>{t('report.dangerBody')}</P>
+        <Pressable accessibilityRole="button" onPress={() => Linking.openURL(`tel:${emergency.general}`)}>
+          <Text style={{ color: colors.red, fontWeight: '700', marginTop: space(1) }}>{t('home.callEmergency', { number: emergency.general })}</Text>
+        </Pressable>
+      </View>
+      <HoldToSos size={120} onTrigger={onSos} />
+    </Card>
+  );
+}
+
 function History() {
   const app = useApp();
+  const t = useT();
   const [busy, setBusy] = useState<string>();
   if (!app.reports.length) return null;
   return (
     <Card style={{ gap: space(2) }}>
-      <H2>Your reports</H2>
+      <H2>{t('report.history')}</H2>
       {app.reports.slice(0, 10).map((r) => (
         <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <P>
             {r.category} · {formatTime(r.createdAt)}
           </P>
           {r.status === 'sent' ? (
-            <Text style={{ color: colors.mint }}>Sent</Text>
+            <Text style={{ color: colors.mint }}>{t('report.statusSent')}</Text>
           ) : (
             <Pressable
               disabled={busy === r.id}
@@ -187,12 +257,12 @@ function History() {
                   const res = await submitReport(r, app.profile.name);
                   app.saveReport({ ...r, status: 'sent', serverId: res.id });
                 } catch {
-                  alert('Still no connection. Try again later.');
+                  alert(t('report.stillOffline'));
                 }
                 setBusy(undefined);
               }}
             >
-              <Text style={{ color: colors.amber, fontWeight: '700' }}>{busy === r.id ? 'Sending…' : 'Resend'}</Text>
+              <Text style={{ color: colors.amber, fontWeight: '700' }}>{busy === r.id ? t('report.sending') : t('report.resend')}</Text>
             </Pressable>
           )}
         </View>

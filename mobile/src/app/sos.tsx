@@ -21,7 +21,7 @@ export default function SosScreen() {
   const t = useT();
   const lang = useLang();
   const emergency = emergencyFor(app.profile.country);
-  const { trigger } = useLocalSearchParams<{ trigger?: string }>();
+  const { trigger, type: typeParam } = useLocalSearchParams<{ trigger?: string; type?: string }>();
   const { incident } = app;
   const [phase, setPhase] = useState<'alerting' | 'done'>(incident?.serverId || incident?.offline ? 'done' : 'alerting');
   const [hidden, setHidden] = useState(false);
@@ -45,7 +45,8 @@ export default function SosScreen() {
       trigger: trigger === 'voice' ? 'voice' : 'button',
       context: ride ? 'ride' : watch ? 'watch' : 'anytime',
       // A ride SOS is a one-chance alert unless the person says otherwise; the server assumes the same.
-      type: ride ? 'one_chance' : undefined,
+      // From the crime report, the report's category is the starting type (still changeable, synced below).
+      type: ride ? 'one_chance' : EMERGENCY_TYPES.includes(typeParam as EmergencyType) ? (typeParam as EmergencyType) : undefined,
       typeSynced: ride ? 'one_chance' : undefined,
       stations: [],
       contactsAlerted: 0,

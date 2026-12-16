@@ -280,6 +280,8 @@ export const en = {
   'report.cat.harassment': 'Harassment',
   'report.cat.other': 'Other',
   'report.what': 'What happened?',
+  'report.dangerTitle': 'In danger right now?',
+  'report.dangerBody': 'Hold SOS to alert your contacts with your location. What you have filled in here is saved for later.',
   'report.gettingLocation': 'Getting location…',
   'report.noLocation': 'Location unavailable',
   'report.details': 'Details (optional)',
