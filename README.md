@@ -25,7 +25,7 @@ The Safeng logo (shield with a connected-dots S) is in [`brand/`](brand/) as SVG
 
 ## Admin dashboard
 
-Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
+Open **`/admin`** on the server: **https://safeng.ng/admin**.
 
 - **Overview:** active SOS alerts (auto-refreshing), today's numbers, SOS by type over 30 days
 - **SOS incidents:** emergency type (filter by type), where it came from (ride, safety watch, anytime), gender, location history, audio clips, police stations, the person's contacts, notes, close false alarms
@@ -69,7 +69,7 @@ For good delivery (not spam), add the SPF/DKIM DNS records your provider gives y
 2. Open **Google Auth Platform**. Under **Branding**, set the app name *SafeNg* and a support email. Under **Audience**, choose **External**, then **Publish app**. The basic email/profile sign-in needs no Google review.
 3. **Clients → Create client:**
    - **Application type:** Web application
-   - **Authorized JavaScript origins:** `https://safeng.onrender.com` (plus your own domain if you add one, and `http://localhost:4000` for local testing)
+   - **Authorized JavaScript origins:** `https://safeng.ng` and `https://www.safeng.ng` (plus `https://safeng.onrender.com`, and `http://localhost:4000` for local testing)
    - Leave redirect URIs empty.
 4. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and set it as `GOOGLE_CLIENT_ID` on the server (Render → Environment). No rebuild is needed; the app reads it from the server.
 
@@ -126,6 +126,17 @@ This deploys one service that hosts both the web app and the API (see `render.ya
 idle (the first load takes ~1 minute) and its disk is wiped on restart, so upgrade and add a disk
 before real users rely on it. A sleeping server also can't send safety-watch check-in alerts on time:
 they go out only when something wakes it. Use a paid plan for watch timers to be reliable.
+
+**Using the safeng.ng domain (GoDaddy DNS, Render hosting):**
+
+1. Render → the safeng service → **Settings → Custom Domains**: add `safeng.ng` and `www.safeng.ng`.
+2. GoDaddy → **Domain → DNS**: create the records Render shows (an `A` record for `@` and a `CNAME`
+   for `www` pointing to `safeng.onrender.com`). Delete any GoDaddy "Parked" or forwarding records for
+   `@` or `www`, which block them. Render turns on HTTPS by itself once they work.
+3. Only once `https://safeng.ng` opens the app: Render → **Environment** → set `PUBLIC_URL` to
+   `https://safeng.ng`, so SOS texts and emails link to the domain. (Setting it earlier would send
+   contacts links that don't work yet.)
+4. Phone app builds already point at `https://safeng.ng` (`mobile/eas.json`).
 
 **Other hosts:**
 
