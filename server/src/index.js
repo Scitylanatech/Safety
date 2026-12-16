@@ -1,0 +1,252 @@
+import express from 'express';
+import cors from 'cors';
+import multer from 'multer';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import * as db from './db.js';
+import { UPLOAD_DIR } from './db.js';
+import { sendSms } from './sms.js';
+import { incidentPage, ridePage } from './pages.js';
+import { nearestStations } from './police.js';
+
+const PORT = Number(process.env.PORT || 4000);
+// The address contacts open from their SMS. Must be reachable from the internet in production.
+const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const MAX_CONTACTS = 5;
+
+const app = express();
+app.set('trust proxy', 1);
+app.use(cors());
+app.use(express.json({ limit: '200kb' }));
+
+const newId = () => crypto.randomBytes(12).toString('base64url');
+
+// ---------- uploads ----------
+const ALLOWED = /^(image\/(jpeg|png|webp|heic)|audio\/(mp4|m4a|x-m4a|aac|mpeg|webm|ogg|3gpp|wav)|video\/(mp4|webm))$/;
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOAD_DIR,
+    filename: (_req, file, cb) => {
+      const ext = (path.extname(file.originalname) || '').replace(/[^.\w]/g, '').slice(0, 6);
+      cb(null, newId() + ext);
+    },
+  }),
+  limits: { fileSize: 15 * 1024 * 1024, files: 12 },
+  // Browsers send e.g. "audio/webm;codecs=opus", so compare without parameters.
+  fileFilter: (_req, file, cb) => cb(null, ALLOWED.test(file.mimetype.split(';')[0].trim().toLowerCase())),
+});
+
+// ---------- tiny in-memory rate limiter (per IP) ----------
+const hits = new Map();
+function rateLimit(max, windowMs) {
+  return (req, res, next) => {
+    const key = `${req.path}:${req.ip}`;
+    const now = Date.now();
+    const recent = (hits.get(key) || []).filter((t) => now - t < windowMs);
+    if (recent.length >= max) return res.status(429).json({ error: 'Too many requests' });
+    recent.push(now);
+    hits.set(key, recent);
+    next();
+  };
+}
+
+// ---------- validation helpers ----------
+const isPhone = (p) => typeof p === 'string' && /^\+?\d{10,15}$/.test(p.replace(/[\s-]/g, ''));
+function parseLocation(l) {
+  if (!l || !Number.isFinite(+l.lat) || !Number.isFinite(+l.lng)) return undefined;
+  return {
+    lat: +(+l.lat).toFixed(6),
+    lng: +(+l.lng).toFixed(6),
+    accuracy: Number.isFinite(+l.accuracy) ? +l.accuracy : undefined,
+    address: typeof l.address === 'string' ? l.address.slice(0, 200) : undefined,
+    at: Date.now(),
+  };
+}
+const parseJson = (s) => {
+  try {
+    return typeof s === 'string' ? JSON.parse(s) : s || {};
+  } catch {
+    return {};
+  }
+};
+const cleanText = (s, n = 200) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
+
+// ---------- police stations ----------
+app.get('/api/police', rateLimit(60, 60 * 60_000), async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    return res.status(400).json({ error: 'lat and lng are required' });
+  }
+  try {
+    res.json({ stations: await nearestStations(lat, lng) });
+  } catch (e) {
+    console.error('[police]', e.message);
+    res.status(502).json({ error: 'Police station lookup unavailable' });
+  }
+});
+
+// ---------- rides ----------
+// Photos taken before entering a vehicle. Stored server-side so they survive if the phone is taken.
+app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), async (req, res) => {
+  const meta = parseJson(req.body.meta);
+  const labels = Array.isArray(meta.photos) ? meta.photos : [];
+  const id = newId();
+  const ride = await db.put('rides', id, {
+    id,
+    name: cleanText(meta.name, 60) || 'A SafeNg user',
+    plate: cleanText(meta.plate, 20),
+    notes: cleanText(meta.notes, 300),
+    startLocation: parseLocation(meta.location),
+    createdAt: Date.now(),
+    photos: (req.files || []).map((f, i) => ({
+      file: f.filename,
+      label: cleanText(labels[i]?.label, 40) || 'Photo',
+      takenAt: Number(labels[i]?.takenAt) || Date.now(),
+      location: parseLocation(labels[i]?.location),
+    })),
+  });
+  const url = `${PUBLIC_URL}/r/${id}`;
+  // Optional: text the contacts that a ride has started, with the vehicle photos link.
+  let notified = 0;
+  if (meta.notify) {
+    const phones = (Array.isArray(meta.contacts) ? meta.contacts : []).map((c) => c?.phone).filter(isPhone).slice(0, MAX_CONTACTS);
+    const text = [`${ride.name} is entering a vehicle${ride.plate ? ` (plate ${ride.plate})` : ''}.`];
+    if (ride.startLocation) text.push(`From: https://maps.google.com/?q=${ride.startLocation.lat},${ride.startLocation.lng}`);
+    text.push(`Car & driver photos: ${url}`);
+    notified = await sendSms(phones, text.join('\n'));
+  }
+  res.json({ id, url, notified });
+});
+
+// ---------- SOS ----------
+function sosMessage(inc, url) {
+  const loc = inc.locations[0];
+  const lines = [`SOS! ${inc.name} needs help.`];
+  if (loc) lines.push(`Location: https://maps.google.com/?q=${loc.lat},${loc.lng}${loc.address ? ` (${loc.address})` : ''}`);
+  if (inc.stations?.length) {
+    lines.push('Nearest police:');
+    inc.stations.forEach((s, i) => lines.push(`${i + 1}. ${s.name} ${s.distanceKm}km${s.phone ? ` ${s.phone}` : ''}`));
+  }
+  lines.push(`Live audio & updates: ${url}`);
+  lines.push('Emergency: 112');
+  return lines.join('\n');
+}
+
+app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
+  const { name, contacts, location, stations, rideId } = req.body || {};
+  const phones = (Array.isArray(contacts) ? contacts : [])
+    .map((c) => c?.phone)
+    .filter(isPhone)
+    .slice(0, MAX_CONTACTS);
+  if (!phones.length) return res.status(400).json({ error: 'At least one valid contact phone is required' });
+
+  const id = newId();
+  const first = parseLocation(location);
+  // If the phone couldn't look up police stations itself, try here, but never delay the SOS more than ~6s.
+  let stationList = Array.isArray(stations) ? stations : [];
+  if (!stationList.length && first) {
+    stationList = (await Promise.race([
+      nearestStations(first.lat, first.lng).catch(() => []),
+      new Promise((r) => setTimeout(() => r([]), 6000)),
+    ]));
+  }
+  const inc = await db.put('incidents', id, {
+    id,
+    name: cleanText(name, 60) || 'A SafeNg user',
+    phones,
+    rideId: typeof rideId === 'string' && db.get('rides', rideId) ? rideId : undefined,
+    stations: stationList.slice(0, 3).map((s) => ({
+      name: cleanText(s.name, 80) || 'Police station',
+      phone: cleanText(s.phone, 20) || undefined,
+      lat: +s.lat,
+      lng: +s.lng,
+      distanceKm: Number(s.distanceKm).toFixed(1),
+    })),
+    locations: first ? [first] : [],
+    audio: [],
+    createdAt: Date.now(),
+    resolved: false,
+  });
+
+  const url = `${PUBLIC_URL}/i/${id}`;
+  const sent = await sendSms(phones, sosMessage(inc, url));
+  res.json({ id, url, sent, message: sosMessage(inc, url) });
+});
+
+app.post('/api/sos/:id/audio', rateLimit(240, 60 * 60_000), upload.single('audio'), async (req, res) => {
+  const inc = db.get('incidents', req.params.id);
+  if (!inc || !req.file) return res.status(404).json({ error: 'Not found' });
+  const loc = parseLocation(parseJson(req.body.location));
+  await db.update('incidents', inc.id, (i) => {
+    i.audio.push({ file: req.file.filename, at: Date.now() });
+    if (loc) i.locations.push(loc);
+  });
+  res.json({ ok: true, count: inc.audio.length });
+});
+
+app.post('/api/sos/:id/location', rateLimit(240, 60 * 60_000), async (req, res) => {
+  const loc = parseLocation(req.body);
+  const inc = await db.update('incidents', req.params.id, (i) => void (loc && i.locations.push(loc)));
+  if (!inc) return res.status(404).json({ error: 'Not found' });
+  res.json({ ok: true });
+});
+
+app.post('/api/sos/:id/resolve', async (req, res) => {
+  const inc = await db.update('incidents', req.params.id, (i) => {
+    i.resolved = true;
+    i.resolvedAt = Date.now();
+  });
+  if (!inc) return res.status(404).json({ error: 'Not found' });
+  await sendSms(inc.phones, `${inc.name} has marked themselves SAFE. Thank you for looking out for them. ${PUBLIC_URL}/i/${inc.id}`);
+  res.json({ ok: true });
+});
+
+// ---------- crime reports ----------
+app.post(
+  '/api/reports',
+  rateLimit(20, 60 * 60_000),
+  upload.fields([{ name: 'photos', maxCount: 6 }, { name: 'audio', maxCount: 1 }]),
+  async (req, res) => {
+    const meta = parseJson(req.body.meta);
+    const id = newId();
+    await db.put('reports', id, {
+      id,
+      category: cleanText(meta.category, 40),
+      description: cleanText(meta.description, 2000),
+      location: parseLocation(meta.location),
+      occurredAt: Number(meta.occurredAt) || Date.now(),
+      anonymous: !!meta.anonymous,
+      reporter: meta.anonymous ? undefined : cleanText(meta.name, 60),
+      photos: (req.files?.photos || []).map((f) => f.filename),
+      audio: req.files?.audio?.[0]?.filename,
+      createdAt: Date.now(),
+    });
+    res.json({ id });
+  },
+);
+
+// ---------- pages for contacts ----------
+app.get('/i/:id', (req, res) => {
+  const inc = db.get('incidents', req.params.id);
+  if (!inc) return res.status(404).send('Not found');
+  res.type('html').send(incidentPage(inc, inc.rideId && db.get('rides', inc.rideId)));
+});
+
+app.get('/r/:id', (req, res) => {
+  const ride = db.get('rides', req.params.id);
+  if (!ride) return res.status(404).send('Not found');
+  res.type('html').send(ridePage(ride));
+});
+
+// Files have random names, so this only serves what someone was given a link to.
+app.use('/media', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', maxAge: '1h' }));
+
+app.get('/health', (_req, res) => res.json({ ok: true }));
+
+app.use((err, _req, res, _next) => {
+  console.error(err);
+  res.status(err instanceof multer.MulterError ? 400 : 500).json({ error: err.message || 'Server error' });
+});
+
+app.listen(PORT, () => console.log(`SafeNg server on ${PUBLIC_URL} (SMS: ${process.env.SMS_PROVIDER || 'console'})`));

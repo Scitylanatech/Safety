@@ -1,0 +1,80 @@
+{
+  "expo": {
+    "name": "SafeNg",
+    "slug": "safeng",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ng.safeng.app",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio",
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0F14",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "ng.safeng.app",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "SafeNg",
+      "shortName": "SafeNg",
+      "themeColor": "#0B0F14",
+      "backgroundColor": "#0B0F14",
+      "display": "standalone"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SafeNg uses the camera to photograph the vehicle, plate and driver before your ride, and to capture evidence for crime reports.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "SafeNg records audio during an SOS and sends it to your emergency contacts.",
+          "enableBackgroundRecording": true
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SafeNg shares your location with your SOS contacts and finds the nearest police stations."
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "SafeNg listens for your secret code word during a ride so you can raise an SOS without touching your phone.",
+          "speechRecognitionPermission": "SafeNg listens for your secret code word during a ride so you can raise an SOS without touching your phone."
+        }
+      ]
+    ],
+    "scheme": "safeng",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -1,0 +1,90 @@
+// Server-rendered pages that SOS contacts open from the SMS link. No login: the
+// unguessable id in the URL is the access token, so never list or index these.
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const mapsUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
+const time = (t) => new Date(t).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' });
+
+function layout(title, body, { refresh } = {}) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
+<title>${esc(title)}</title>
+<style>
+  :root{color-scheme:light dark;--red:#d92d20;--muted:#667085}
+  body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;padding:16px;max-width:720px;margin-inline:auto}
+  h1{font-size:1.4rem;margin:.2em 0}
+  .banner{background:var(--red);color:#fff;padding:14px 16px;border-radius:10px;font-weight:600}
+  .ok{background:#12b76a}
+  section{margin-top:20px}
+  h2{font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px}
+  a.btn{display:inline-block;padding:10px 14px;border-radius:8px;background:#1570ef;color:#fff;text-decoration:none;margin:4px 6px 4px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .grid figure{margin:0}.grid img{width:100%;border-radius:8px;display:block}
+  figcaption,.muted{color:var(--muted);font-size:.85rem}
+  li{margin-bottom:8px} audio{width:100%}
+</style></head><body>${body}</body></html>`;
+}
+
+function photosHtml(photos = []) {
+  if (!photos.length) return '<p class="muted">No photos.</p>';
+  return `<div class="grid">${photos
+    .map(
+      (p) => `<figure><a href="/media/${esc(p.file)}"><img src="/media/${esc(p.file)}" alt="${esc(p.label)}"></a>
+      <figcaption>${esc(p.label)} · ${esc(time(p.takenAt))}${p.location ? ` · <a href="${mapsUrl(p.location)}">map</a>` : ''}</figcaption></figure>`,
+    )
+    .join('')}</div>`;
+}
+
+export function incidentPage(inc, ride) {
+  const last = inc.locations[inc.locations.length - 1];
+  const body = `
+  <div class="banner ${inc.resolved ? 'ok' : ''}">${
+    inc.resolved ? `${esc(inc.name)} marked themselves SAFE at ${esc(time(inc.resolvedAt))}` : `🚨 SOS from ${esc(inc.name)}`
+  }</div>
+  <p class="muted">Started ${esc(time(inc.createdAt))}. This page refreshes every 15 seconds.</p>
+
+  <section><h2>Last known location</h2>
+    ${last ? `<p>${esc(last.address || `${last.lat}, ${last.lng}`)}<br><span class="muted">Updated ${esc(time(last.at))}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}</span></p>
+    <a class="btn" href="${mapsUrl(last)}">Open in Google Maps</a>` : '<p class="muted">Location not available.</p>'}
+  </section>
+
+  <section><h2>Nearest police stations</h2>
+    ${inc.stations?.length ? `<ol>${inc.stations
+      .map((s) => `<li><strong>${esc(s.name)}</strong> · ${esc(s.distanceKm)} km<br>
+        ${s.phone ? `<a class="btn" href="tel:${esc(s.phone)}">Call ${esc(s.phone)}</a>` : ''}
+        <a class="btn" href="${mapsUrl(s)}">Directions</a></li>`)
+      .join('')}</ol>` : '<p class="muted">None found nearby.</p>'}
+    <p>Emergency lines: <a href="tel:112">112</a> · <a href="tel:199">199</a></p>
+  </section>
+
+  <section><h2>Audio recordings (${inc.audio.length})</h2>
+    ${inc.audio.length ? `<ol>${inc.audio
+      .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio></li>`)
+      .join('')}</ol>` : '<p class="muted">Waiting for the first recording…</p>'}
+  </section>
+
+  ${ride ? `<section><h2>Vehicle photos taken before the ride</h2>
+    ${ride.plate ? `<p>Plate number: <strong>${esc(ride.plate)}</strong></p>` : ''}
+    ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
+    ${photosHtml(ride.photos)}</section>` : ''}
+
+  ${inc.locations.length > 1 ? `<section><h2>Location history</h2><ol>${inc.locations
+    .slice()
+    .reverse()
+    .map((l) => `<li><a href="${mapsUrl(l)}">${esc(l.address || `${l.lat}, ${l.lng}`)}</a> <span class="muted">${esc(time(l.at))}</span></li>`)
+    .join('')}</ol></section>` : ''}`;
+  return layout(`SOS: ${inc.name}`, body, { refresh: inc.resolved ? undefined : 15 });
+}
+
+export function ridePage(ride) {
+  const body = `<h1>${esc(ride.name)} is on a ride</h1>
+  <p class="muted">Shared ${esc(time(ride.createdAt))}${ride.startLocation ? ` from <a href="${mapsUrl(ride.startLocation)}">${esc(ride.startLocation.address || 'this location')}</a>` : ''}.</p>
+  ${ride.plate ? `<p>Plate number: <strong>${esc(ride.plate)}</strong></p>` : ''}
+  ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
+  ${photosHtml(ride.photos)}`;
+  return layout(`Ride: ${ride.name}`, body);
+}

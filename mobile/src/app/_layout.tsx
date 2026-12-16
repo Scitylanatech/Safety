@@ -1,0 +1,64 @@
+import { Stack, router, usePathname } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useCodeWordListener } from '@/hooks/useCodeWordListener';
+import { AppStoreProvider, useApp } from '@/state/AppStore';
+import { colors } from '@/theme';
+
+/** While a ride is active (and the user opted in), listen for the code word anywhere in the app. */
+function CodeWordGuard() {
+  const { ride, incident, profile } = useApp();
+  const pathname = usePathname();
+  const enabled = !!ride && !ride.endedAt && ride.listening && !incident && pathname !== '/sos' && pathname !== '/ride/new';
+  useCodeWordListener(enabled, profile.codeWord, () => router.push({ pathname: '/sos', params: { trigger: 'voice' } }));
+  return null;
+}
+
+function Root() {
+  const { loaded } = useApp();
+  if (!loaded) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.red} />
+      </View>
+    );
+  }
+  return (
+    <>
+      <CodeWordGuard />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.bg },
+          headerTintColor: colors.text,
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: colors.bg },
+          headerShadowVisible: false,
+        }}
+      >
+        <Stack.Screen name="index" options={{ title: 'SafeNg' }} />
+        <Stack.Screen name="onboarding" options={{ title: 'Set up SafeNg', headerBackVisible: false, gestureEnabled: false }} />
+        <Stack.Screen name="contacts" options={{ title: 'SOS contacts' }} />
+        <Stack.Screen name="ride/index" options={{ title: 'Ride check' }} />
+        <Stack.Screen name="ride/new" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="report" options={{ title: 'Report a crime' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen
+          name="sos"
+          options={{ title: 'SOS active', headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark } }}
+        />
+      </Stack>
+    </>
+  );
+}
+
+export default function Layout() {
+  return (
+    <SafeAreaProvider>
+      <AppStoreProvider>
+        <StatusBar style="light" />
+        <Root />
+      </AppStoreProvider>
+    </SafeAreaProvider>
+  );
+}

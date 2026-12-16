@@ -1,0 +1,82 @@
+# SafeNg: anti "one-chance" safety app
+
+SafeNg helps people avoid and survive "one-chance" robberies and other street crime.
+One codebase runs as a **web app** (shareable link, installable to the home screen) and as
+**Android / iOS apps** with full background recording.
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| **Ride check** | Before entering a vehicle, photograph the car, number plate, driver and dashboard/interior. Each photo is stamped with the time and GPS location. Photos are **locked**: they can't be deleted until you start your next ride. They're also uploaded so they survive if the phone is taken. Optionally texts your contacts a link. |
+| **SOS** | Press and hold the SOS button, **or say your secret code word** during a ride. SafeNg texts your contacts your location, a Google Maps link and the **3 nearest police stations**, then **records audio in 20-second clips** and sends each one to a live incident page your contacts can open. |
+| **SOS contacts** | 3 contacts required, up to 5. Nigerian numbers are normalised (0803… → +234803…). |
+| **Crime report** | Category, description, photos, audio, automatic location and timestamp, optional anonymity. Saved offline and resendable if there is no network. |
+| **Discreet mode** | Black out the screen during an SOS while it keeps recording. Triple-tap to return. |
+| **Cancel protection** | Stopping an SOS requires your code word, so an attacker can't just tap "cancel". |
+| **Offline fallback** | If the server can't be reached, the phone's SMS app opens with the alert pre-filled. |
+
+## Project layout
+
+```
+mobile/   Expo (React Native + TypeScript) app: Android, iOS and web
+server/   Node/Express API: sends SMS, stores rides/recordings/reports, serves incident pages
+```
+
+## Requirements
+
+- **Node.js 22.13 or newer** (Expo SDK 58 requirement)
+- For SMS in production: a [Termii](https://termii.com) (Nigeria) or Twilio account
+
+## Run it locally
+
+### 1. Server
+
+```bash
+cd server
+npm install
+cp .env.example .env      # SMS_PROVIDER=console just prints texts to the terminal
+npm run dev               # http://localhost:4000
+```
+
+### 2. App
+
+```bash
+cd mobile
+npm install
+cp .env.example .env      # set EXPO_PUBLIC_API_URL to your computer's LAN IP, e.g. http://192.168.1.10:4000
+npm run web               # web version in the browser
+```
+
+For phones, the camera, microphone, code-word listening and background recording need a
+**development build** (Expo Go doesn't include the speech recognition module):
+
+```bash
+npx expo run:android      # or: npx expo run:ios
+# or build in the cloud: npx eas-cli@latest build --profile development
+```
+
+## Deploying
+
+- **Server:** any Node host (Render, Railway, Fly.io, a VPS). Set `PUBLIC_URL` to its https address
+  (contacts open it from the SMS), set `SMS_PROVIDER` and its keys, and mount a persistent disk at `DATA_DIR`.
+- **Web app:** `cd mobile && npm run build:web`, then host the `dist/` folder on any static host
+  (Netlify, Vercel, Cloudflare Pages). It **must be served over https**: browsers block the camera,
+  mic and GPS otherwise.
+- **Store apps:** `npx eas-cli@latest build` and `eas submit`.
+
+## Web vs native: what to tell users
+
+| | Web | Native app |
+|---|---|---|
+| Photos, reports, SOS texts, police stations | ✅ | ✅ |
+| Recording after SOS | Stops if the screen locks or you switch apps | ✅ Continues in background |
+| Code word listening | Only while the page is open (best on Chrome/Android) | ✅ While the app is running |
+
+## Before a public launch
+
+- **Sign-up with phone OTP.** The SOS endpoint is currently open (rate-limited per IP). Add authentication so nobody can run up your SMS bill.
+- **Move storage to a real database and object store.** The JSON file and local disk are fine for a pilot, not for scale. Consider S3 or Cloudinary for media and Postgres for data.
+- **Data retention policy.** Decide how long recordings and photos are kept, and publish a privacy policy (NDPA 2023 compliance).
+- **Partnerships.** Real phone numbers for police divisions. OpenStreetMap coverage in Nigeria is patchy, so consider curating your own list.
+- **Legal review of audio recording.** Recording others in a vehicle without consent needs a legal check for your markets.

@@ -1,0 +1,69 @@
+import * as Haptics from 'expo-haptics';
+import { useRef } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '@/theme';
+
+const HOLD_MS = 1500;
+
+/** Press-and-hold so the alarm is fast but not triggered by a pocket tap. */
+export function HoldToSos({ onTrigger }: { onTrigger: () => void }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  const anim = useRef<Animated.CompositeAnimation | null>(null);
+
+  const start = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    anim.current = Animated.timing(progress, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: false });
+    anim.current.start(({ finished }) => {
+      if (finished) {
+        progress.setValue(0);
+        onTrigger();
+      }
+    });
+  };
+  const cancel = () => {
+    anim.current?.stop();
+    Animated.timing(progress, { toValue: 0, duration: 150, useNativeDriver: false }).start();
+  };
+
+  const fill = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+
+  return (
+    <View style={s.wrap}>
+      <Pressable
+        onPressIn={start}
+        onPressOut={cancel}
+        accessibilityRole="button"
+        accessibilityLabel="Hold to send SOS"
+        accessibilityHint="Press and hold for about two seconds to alert your emergency contacts"
+        style={s.button}
+      >
+        <Animated.View style={[s.fill, { height: fill }]} />
+        <Text style={s.big}>SOS</Text>
+        <Text style={s.small}>Hold to alert</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const SIZE = 210;
+const s = StyleSheet.create({
+  wrap: { alignItems: 'center', paddingVertical: 12 },
+  button: {
+    width: SIZE,
+    height: SIZE,
+    borderRadius: SIZE / 2,
+    backgroundColor: colors.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderWidth: 8,
+    borderColor: colors.redDark,
+    shadowColor: colors.red,
+    shadowOpacity: 0.6,
+    shadowRadius: 24,
+    elevation: 12,
+  },
+  fill: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.redDark },
+  big: { color: '#fff', fontSize: 54, fontWeight: '900', letterSpacing: 2 },
+  small: { color: '#fff', fontSize: 14, fontWeight: '600', opacity: 0.9 },
+});
