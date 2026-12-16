@@ -16,6 +16,9 @@ export const MIN_PASSWORD = 10;
 
 const COOKIE = 'safeng_admin';
 const SESSION_MS = 12 * 60 * 60_000;
+// "Remember me": a longer session. Still ends at once if the admin is disabled, their role
+// changes or their password is reset (sessionVersion).
+const REMEMBER_MS = 30 * 24 * 60 * 60_000;
 
 export const can = (user, role) => !!user && ROLES[user.role] >= ROLES[role];
 export const normEmail = (e) => String(e || '').trim().toLowerCase();
@@ -113,9 +116,16 @@ function writeCookie(req, res, value, maxAgeMs) {
   );
 }
 
-export async function startSession(req, res, user) {
-  const payload = `${user.id}.${user.sessionVersion}.${Date.now() + SESSION_MS}`;
-  writeCookie(req, res, `${payload}.${await sign(payload)}`, SESSION_MS);
+export async function startSession(req, res, user, { remember = false } = {}) {
+  const ms = remember ? REMEMBER_MS : SESSION_MS;
+  const payload = `${user.id}.${user.sessionVersion}.${Date.now() + ms}`;
+  writeCookie(req, res, `${payload}.${await sign(payload)}`, ms);
+}
+
+/** Whether the current session was started with "Remember me" (it outlasts a normal session). */
+export function sessionRemembered(req) {
+  const exp = Number((cookies(req)[COOKIE] || '').split('.')[2]);
+  return exp - Date.now() > SESSION_MS;
 }
 
 export function endSession(req, res) {

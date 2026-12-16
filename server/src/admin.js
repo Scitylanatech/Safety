@@ -24,6 +24,7 @@ import {
   normEmail,
   passwordProblem,
   sessionUser,
+  sessionRemembered,
   startSession,
   verifyPassword,
 } from './adminAuth.js';
@@ -241,10 +242,12 @@ export function adminRouter() {
 <title>SafeNg Admin login</title>${iconLinks}<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#f2f4f7;font:16px system-ui,sans-serif}
 form{background:#121b2c;border:1px solid #2a3750;border-radius:14px;padding:28px;width:min(360px,90vw)}h1{display:flex;align-items:center;gap:10px;font-size:22px;letter-spacing:-.02em;margin:0 0 20px}h1 small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#3ee6b5}
 input,button{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #2a3750;background:#1a2538;color:#f2f4f7;margin-bottom:12px}
-button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cursor:pointer}.err{color:#fda29b;margin:0 0 12px}</style></head>
+button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cursor:pointer}.err{color:#fda29b;margin:0 0 12px}
+label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size:14px;color:#98a2b3;cursor:pointer}label.remember input{width:auto;margin:0;accent-color:#3ee6b5}</style></head>
 <body><form method="post" action="/admin/login"><h1>${markSvg(36)}safeng <small>Admin</small></h1>${error ? `<p class="err">${esc(error)}</p>` : ''}
 <input type="email" name="email" placeholder="Email" autocomplete="username" value="${esc(email || '')}" ${email ? '' : 'autofocus'} required>
 <input type="password" name="password" placeholder="Password" autocomplete="current-password" ${email ? 'autofocus' : ''} required>
+<label class="remember"><input type="checkbox" name="remember" value="1"> Remember me for 30 days</label>
 <button>Log in</button></form></body></html>`);
 
   r.get('/login', async (req, res) => ((await sessionUser(req)) ? res.redirect('/admin') : loginPage(res)));
@@ -264,8 +267,9 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
     }
     failures.delete(`email:${email}`);
     await db.update('admins', user.id, (u) => void (u.lastLoginAt = Date.now()));
-    await startSession(req, res, user);
-    await audit(user, 'logged in');
+    const remember = req.body?.remember === '1';
+    await startSession(req, res, user, { remember });
+    await audit(user, 'logged in', '', remember ? 'remember me (30 days)' : '');
     res.redirect(user.mustChangePassword ? '/admin/account' : '/admin');
   });
 
@@ -777,7 +781,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
       a.mustChangePassword = false;
       a.sessionVersion += 1; // log out other devices
     });
-    await startSession(req, res, updated);
+    await startSession(req, res, updated, { remember: sessionRemembered(req) });
     await audit(u, 'changed own password');
     res.redirect('/admin?ok=' + encodeURIComponent('Password changed.'));
   });

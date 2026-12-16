@@ -46,7 +46,7 @@ Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 - **First account:** on first start, if there are no accounts, the server creates an Admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10+ characters). Add everyone else from **Admins** in the dashboard.
 - **New accounts:** get a one-time temporary password and must change it at first login.
 - **Changing access:** changing someone's role, disabling them or resetting their password logs them out immediately. You can't change your own access, and the last active Admin can't be removed.
-- **Passwords:** stored as scrypt hashes. Sessions last 12 hours; 5 failed logins lock an IP or email for 15 minutes.
+- **Passwords:** stored as scrypt hashes. Sessions last 12 hours, or 30 days with "Remember me" (still ended at once by a role change, disabling or password reset); 5 failed logins lock an IP or email for 15 minutes.
 
 ## Sending verification emails
 
