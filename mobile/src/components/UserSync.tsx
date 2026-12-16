@@ -12,36 +12,39 @@ import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 export function UserSync() {
   const app = useApp();
   const { account, profile, contacts, loaded } = app;
-  const registered = useRef(false);
+  // What we last registered; re-register when it changes (e.g. gender edited in Settings).
+  const registered = useRef<string | null>(null);
 
   useEffect(() => {
     setApiUser(account.userId);
   }, [account.userId]);
 
   useEffect(() => {
-    if (!loaded || !profile.onboarded || !account.installId || registered.current) return;
-    registered.current = true;
+    const key = `${profile.gender ?? ''}`;
+    if (!loaded || !profile.onboarded || !account.installId || registered.current === key) return;
+    registered.current = key;
     registerUser({
       installId: account.installId,
       name: profile.name,
+      gender: profile.gender,
       platform: Platform.OS,
       contactsCount: contacts.length,
       appVersion: Constants.expoConfig?.version,
     })
       .then((r) => app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google }))
       .catch(() => {
-        registered.current = false; // offline: try again on the next change
+        registered.current = null; // offline: try again on the next change
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, profile.onboarded, account.installId, contacts.length]);
+  }, [loaded, profile.onboarded, account.installId, contacts.length, profile.gender]);
 
   // Debounced backup. Only once setup is complete, so a half-filled onboarding form can
   // never overwrite a good backup with an empty contact list.
-  const backupKey = JSON.stringify([profile.name, contacts]);
+  const backupKey = JSON.stringify([profile.name, profile.gender, contacts]);
   useEffect(() => {
     if (!account.email || !account.token || !profile.onboarded || contacts.length < MIN_CONTACTS) return;
     const t = setTimeout(() => {
-      saveBackup(account.token!, { name: profile.name, contacts })
+      saveBackup(account.token!, { name: profile.name, gender: profile.gender, contacts })
         .then((r) => app.setAccount({ backupAt: r.at }))
         .catch(() => {});
     }, 2000);

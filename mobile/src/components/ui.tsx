@@ -123,6 +123,7 @@ export function Banner({ children, tone = 'info' }: { children: ReactNode; tone?
 export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={[styles.chip, selected && { backgroundColor: colors.mint, borderColor: colors.mint }]}
       accessibilityState={{ selected }}

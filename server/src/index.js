@@ -12,6 +12,7 @@ import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
 import { PUBLIC_BASE } from './brand.js';
+import { EMERGENCY_TYPES, WATCH_SITUATIONS, cleanGender, cleanSituation, cleanType } from './emergency.js';
 
 const PORT = Number(process.env.PORT || 4000);
 // The address contacts open from their SMS. Must be reachable from the internet in production.
@@ -130,9 +131,14 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
 });
 
 // ---------- SOS ----------
+const clock = (t) => new Date(t).toLocaleTimeString('en-NG', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' });
+const watchLine = (w) => `${WATCH_SITUATIONS[w.situation] || 'Safety watch'}${w.note ? `: ${w.note}` : ''}`;
+
 function sosMessage(inc, url) {
   const loc = inc.locations[0];
-  const lines = [`SOS! ${inc.name} needs help.`];
+  const lines = [`SOS! ${inc.name} needs help${inc.context === 'ride' ? ' during a ride' : ''}.`];
+  const watch = inc.watchId && db.get('watches', inc.watchId);
+  if (watch) lines.push(`On a safety watch (${watchLine(watch)}).`);
   if (loc) lines.push(`Location: https://maps.google.com/?q=${loc.lat},${loc.lng}${loc.address ? ` (${loc.address})` : ''}`);
   if (inc.stations?.length) {
     lines.push('Nearest police:');
@@ -144,7 +150,7 @@ function sosMessage(inc, url) {
 }
 
 app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
-  const { name, contacts, location, stations, rideId, userId } = req.body || {};
+  const { name, contacts, location, stations, rideId, watchId, userId, type, gender } = req.body || {};
   const phones = (Array.isArray(contacts) ? contacts : [])
     .map((c) => c?.phone)
     .filter(isPhone)
@@ -161,11 +167,17 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
       new Promise((r) => setTimeout(() => r([]), 6000)),
     ]));
   }
+  const ride = typeof rideId === 'string' && db.get('rides', rideId) ? rideId : undefined;
+  const watch = typeof watchId === 'string' && db.get('watches', watchId);
   const inc = await db.put('incidents', id, {
     id,
     name: cleanText(name, 60) || 'A SafeNg user',
+    gender: cleanGender(gender),
+    type: cleanType(type) || (ride ? 'one_chance' : undefined),
+    context: ride ? 'ride' : watch ? 'watch' : 'anytime',
     phones,
-    rideId: typeof rideId === 'string' && db.get('rides', rideId) ? rideId : undefined,
+    rideId: ride,
+    watchId: watch ? watch.id : undefined,
     userId: knownUserId(userId),
     stations: stationList.slice(0, 3).map((s) => ({
       name: cleanText(s.name, 80) || 'Police station',
@@ -180,9 +192,24 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
     resolved: false,
   });
 
+  // An SOS replaces the watch's check-in timer, so contacts don't also get a missed check-in alert.
+  if (watch && !watch.endedAt) await db.update('watches', watch.id, (w) => void Object.assign(w, { endedAt: Date.now(), endedBy: 'sos', sosIncidentId: id }));
+
   const url = `${publicUrl(req)}/i/${id}`;
   const sent = await sendSms(phones, sosMessage(inc, url));
   res.json({ id, url, sent, message: sosMessage(inc, url) });
+});
+
+// The person says what is happening (after the SOS went out). Shown on the contacts' page and in admin.
+app.post('/api/sos/:id/type', rateLimit(30, 60 * 60_000), async (req, res) => {
+  const type = cleanType(req.body?.type);
+  if (!type) return res.status(400).json({ error: 'Unknown emergency type' });
+  const inc = await db.update('incidents', req.params.id, (i) => {
+    i.type = type;
+    i.typeAt = Date.now();
+  });
+  if (!inc) return res.status(404).json({ error: 'Not found' });
+  res.json({ ok: true });
 });
 
 app.post('/api/sos/:id/audio', rateLimit(240, 60 * 60_000), upload.single('audio'), async (req, res) => {
@@ -240,10 +267,134 @@ app.post(
 );
 
 // ---------- pages for contacts ----------
+// ---------- safety watch ----------
+// A check-in timer for situations that aren't a ride (walking home, meeting someone new, at home).
+// The server keeps the timer, so contacts are alerted even if the phone is taken or switched off.
+const WATCH_GRACE = Number(process.env.WATCH_GRACE_MS) || 5 * 60_000; // contacts are texted this long after a missed check-in
+const MAX_WATCH = 24 * 60 * 60_000;
+const cleanDeadline = (d) => (Number.isFinite(+d) && +d > Date.now() && +d < Date.now() + MAX_WATCH ? Math.round(+d) : null);
+
+app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
+  const b = req.body || {};
+  const phones = (Array.isArray(b.contacts) ? b.contacts : []).map((c) => c?.phone).filter(isPhone).slice(0, MAX_CONTACTS);
+  if (!phones.length) return res.status(400).json({ error: 'At least one valid contact phone is required' });
+  const id = newId();
+  const loc = parseLocation(b.location);
+  const w = await db.put('watches', id, {
+    id,
+    name: cleanText(b.name, 60) || 'A SafeNg user',
+    gender: cleanGender(b.gender),
+    userId: knownUserId(b.userId),
+    phones,
+    situation: cleanSituation(b.situation),
+    note: cleanText(b.note, 200) || undefined,
+    deadline: cleanDeadline(b.deadline),
+    locations: loc ? [loc] : [],
+    checkIns: [],
+    baseUrl: publicUrl(req), // for the link in a later missed check-in text
+    createdAt: Date.now(),
+  });
+  let notified = 0;
+  if (b.notify) {
+    const lines = [`${w.name} started a SafeNg safety watch (${watchLine(w)}).`];
+    if (loc) lines.push(`Location: https://maps.google.com/?q=${loc.lat},${loc.lng}`);
+    if (w.deadline) lines.push(`If they don't check in by ${clock(w.deadline)}, SafeNg will text you again.`);
+    notified = await sendSms(phones, lines.join('\n'));
+  }
+  res.json({ id, notified, deadline: w.deadline });
+});
+
+// Check in: "I'm OK". Sets the next deadline (or none). Late check-ins also close the missed check-in alert.
+app.post('/api/watch/:id/checkin', rateLimit(120, 60 * 60_000), async (req, res) => {
+  const w = db.get('watches', req.params.id);
+  if (!w || w.endedAt) return res.status(404).json({ error: 'Watch not found or already ended' });
+  const loc = parseLocation(req.body?.location);
+  const deadline = cleanDeadline(req.body?.deadline);
+  await db.update('watches', w.id, (x) => {
+    x.checkIns.push(Date.now());
+    if (loc) x.locations.push(loc);
+    x.deadline = deadline;
+  });
+  await clearMissedAlert(w, req);
+  res.json({ ok: true, deadline });
+});
+
+app.post('/api/watch/:id/end', rateLimit(60, 60 * 60_000), async (req, res) => {
+  const w = db.get('watches', req.params.id);
+  if (!w) return res.status(404).json({ error: 'Not found' });
+  if (!w.endedAt) await db.update('watches', w.id, (x) => void Object.assign(x, { endedAt: Date.now(), endedBy: 'user' }));
+  await clearMissedAlert(w, req);
+  res.json({ ok: true });
+});
+
+// A check-in after the alert went out: close that alert, tell contacts, and re-arm the timer.
+async function clearMissedAlert(w, req) {
+  if (!w.alertedAt) return;
+  const inc = db.get('incidents', w.incidentId);
+  await db.update('watches', w.id, (x) => {
+    x.pastAlerts = [...(x.pastAlerts || []), x.incidentId];
+    x.alertedAt = undefined;
+    x.incidentId = undefined;
+  });
+  if (!inc || inc.resolved) return;
+  await db.update('incidents', inc.id, (i) => void Object.assign(i, { resolved: true, resolvedAt: Date.now() }));
+  await sendSms(inc.phones, `${inc.name} has now checked in on SafeNg and says they are safe. ${publicUrl(req)}/i/${inc.id}`);
+}
+
+// Every 30 s: alert contacts for any watch whose check-in time (plus grace) has passed.
+// Note: a sleeping free-tier server only runs this once it wakes, so alerts can be late there.
+let checkingWatches = false;
+async function checkWatches() {
+  if (checkingWatches) return;
+  checkingWatches = true;
+  try {
+    for (const w of db.all('watches')) {
+      if (w.endedAt || w.alertedAt || !w.deadline || Date.now() < w.deadline + WATCH_GRACE) continue;
+      const id = newId();
+      const last = w.locations[w.locations.length - 1];
+      const stations = last
+        ? await Promise.race([nearestStations(last.lat, last.lng).catch(() => []), new Promise((r) => setTimeout(() => r([]), 6000))])
+        : [];
+      await db.update('watches', w.id, (x) => void Object.assign(x, { alertedAt: Date.now(), incidentId: id }));
+      const inc = await db.put('incidents', id, {
+        id,
+        name: w.name,
+        gender: w.gender,
+        type: 'missed_checkin',
+        context: 'watch',
+        watchId: w.id,
+        userId: w.userId,
+        phones: w.phones,
+        stations: stations.slice(0, 3).map((s) => ({ name: cleanText(s.name, 80) || 'Police station', phone: cleanText(s.phone, 20) || undefined, lat: +s.lat, lng: +s.lng, distanceKm: Number(s.distanceKm).toFixed(1) })),
+        locations: [...w.locations],
+        audio: [],
+        createdAt: Date.now(),
+        resolved: false,
+      });
+      const lines = [
+        `SafeNg alert: ${w.name} did not check in by ${clock(w.deadline)}.`,
+        `They started a safety watch at ${clock(w.createdAt)} (${watchLine(w)}).`,
+      ];
+      if (last) lines.push(`Last known location (${clock(last.at)}): https://maps.google.com/?q=${last.lat},${last.lng}`);
+      lines.push('Please try to reach them now.');
+      lines.push(`Details: ${PUBLIC_BASE || w.baseUrl}/i/${id}`);
+      lines.push('Emergency: 112');
+      await sendSms(inc.phones, lines.join('\n'));
+      console.log(`[watch] missed check-in alert for watch ${w.id} -> incident ${id}`);
+    }
+  } catch (e) {
+    console.error('[watch] check failed:', e);
+  } finally {
+    checkingWatches = false;
+  }
+}
+setInterval(checkWatches, Number(process.env.WATCH_CHECK_MS) || 30_000).unref();
+setTimeout(checkWatches, 5_000).unref();
+
 app.get('/i/:id', (req, res) => {
   const inc = db.get('incidents', req.params.id);
   if (!inc) return res.status(404).send('Not found');
-  res.type('html').send(incidentPage(inc, inc.rideId && db.get('rides', inc.rideId)));
+  res.type('html').send(incidentPage(inc, inc.rideId && db.get('rides', inc.rideId), inc.watchId && db.get('watches', inc.watchId)));
 });
 
 app.get('/r/:id', (req, res) => {

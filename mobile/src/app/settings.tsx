@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Platform } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
 import { EmailSignIn } from '@/components/EmailSignIn';
+import { GenderPicker } from '@/components/GenderPicker';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
 import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
@@ -11,6 +12,7 @@ import { useApp } from '@/state/AppStore';
 export default function Settings() {
   const app = useApp();
   const [name, setName] = useState(app.profile.name);
+  const [gender, setGender] = useState(app.profile.gender);
   const [codeWord, setCodeWord] = useState(app.profile.codeWord);
   const [saved, setSaved] = useState(false);
   const codeOk = codeWord.trim().replace(/\s+/g, '').length >= 3;
@@ -51,6 +53,7 @@ export default function Settings() {
     <Screen>
       <Card>
         <Field label="Your name" value={name} onChangeText={(t) => (setName(t), setSaved(false))} />
+        <GenderPicker value={gender} onChange={(g) => (setGender(g), setSaved(false))} />
         <Field
           label="Secret code word"
           value={codeWord}
@@ -58,13 +61,13 @@ export default function Settings() {
           autoCapitalize="none"
           autoCorrect={false}
           error={!codeOk ? 'Use at least 3 letters' : undefined}
-          hint="Say it during a ride to raise an SOS. Type it to cancel one."
+          hint="Say it during a ride or safety watch to raise an SOS. Type it to cancel one or to check in."
         />
         <Button
           title={saved ? 'Saved ✓' : 'Save'}
           disabled={!codeOk || !name.trim()}
           onPress={() => {
-            app.setProfile({ name: name.trim(), codeWord: codeWord.trim() });
+            app.setProfile({ name: name.trim(), gender, codeWord: codeWord.trim() });
             setSaved(true);
           }}
         />

@@ -7,11 +7,14 @@ import { useCodeWordListener } from '@/hooks/useCodeWordListener';
 import { AppStoreProvider, useApp } from '@/state/AppStore';
 import { colors } from '@/theme';
 
-/** While a ride is active (and the user opted in), listen for the code word anywhere in the app. */
+/** While a ride or safety watch is active (and the user opted in), listen for the code word anywhere in the app. */
 function CodeWordGuard() {
-  const { ride, incident, profile } = useApp();
+  const { ride, watch, incident, profile } = useApp();
   const pathname = usePathname();
-  const enabled = !!ride && !ride.endedAt && ride.listening && !incident && pathname !== '/sos' && pathname !== '/ride/new';
+  const rideListening = !!ride && !ride.endedAt && ride.listening;
+  const watchListening = !!watch && !watch.endedAt && watch.listening;
+  const sosActive = !!incident && !incident.resolvedAt;
+  const enabled = (rideListening || watchListening) && !sosActive && pathname !== '/sos' && pathname !== '/ride/new';
   useCodeWordListener(enabled, profile.codeWord, () => router.push({ pathname: '/sos', params: { trigger: 'voice' } }));
   return null;
 }
@@ -53,6 +56,7 @@ function Root() {
         <Stack.Screen name="contacts" options={{ title: 'SOS contacts' }} />
         <Stack.Screen name="ride/index" options={{ title: 'Ride check' }} />
         <Stack.Screen name="ride/new" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="watch" options={{ title: 'Safety watch' }} />
         <Stack.Screen name="report" options={{ title: 'Report a crime' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen

@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
-import type { Backup, Contact, GeoPoint, GoogleProfile, Report, Ride, Station } from './types';
+import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Report, Ride, Station, Watch } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:4000')).replace(/\/$/, '');
@@ -57,6 +57,8 @@ export function startSos(payload: {
   location?: GeoPoint;
   stations: Station[];
   rideId?: string;
+  watchId?: string;
+  gender?: Gender;
 }) {
   return request<{ id: string; url: string; sent: number }>(
     '/api/sos',
@@ -76,6 +78,31 @@ export async function uploadAudioChunk(incidentId: string, uri: string, index: n
 export const sendLocation = (incidentId: string, loc: GeoPoint) => request(`/api/sos/${incidentId}/location`, json(loc));
 
 export const resolveSos = (incidentId: string) => request(`/api/sos/${incidentId}/resolve`, json({}));
+
+export const setSosType = (incidentId: string, type: EmergencyType) => request(`/api/sos/${incidentId}/type`, json({ type }));
+
+// ---------- safety watch ----------
+export const startWatchOnServer = (w: Watch, opts: { name: string; gender?: Gender; contacts: Contact[]; notify: boolean; location?: GeoPoint }) =>
+  request<{ id: string; notified: number; deadline: number | null }>(
+    '/api/watch',
+    json({
+      name: opts.name,
+      gender: opts.gender,
+      userId: apiUserId,
+      contacts: opts.contacts.map((c) => ({ phone: c.phone })),
+      situation: w.situation,
+      note: w.note,
+      deadline: w.deadline,
+      notify: opts.notify,
+      location: opts.location,
+    }),
+    12000,
+  );
+
+export const checkInWatch = (serverId: string, deadline: number | undefined, location?: GeoPoint) =>
+  request<{ ok: true; deadline: number | null }>(`/api/watch/${serverId}/checkin`, json({ deadline, location }), 12000);
+
+export const endWatchOnServer = (serverId: string) => request(`/api/watch/${serverId}/end`, json({}), 12000);
 
 export async function submitReport(r: Report, name: string) {
   const form = new FormData();
@@ -105,7 +132,7 @@ export type SignInResult = UserResponse & { backup: Backup | null };
 
 export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);
 
-export const registerUser = (body: { installId: string; name: string; platform: string; contactsCount: number; appVersion?: string }) =>
+export const registerUser = (body: { installId: string; name: string; gender?: Gender; platform: string; contactsCount: number; appVersion?: string }) =>
   request<UserResponse>('/api/users/register', json(body), 10000);
 
 export const startEmailSignIn = (email: string, installId: string) =>
@@ -120,9 +147,9 @@ export const signInWithGoogle = (credential: string, installId: string) =>
 export const signOutGoogle = (installId: string, token?: string) =>
   request<UserResponse>('/api/auth/signout', { ...json({ installId }), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
 
-export const saveBackup = (token: string, body: { name: string; contacts: Contact[] }) =>
+export const saveBackup = (token: string, body: { name: string; gender?: Gender; contacts: Contact[] }) =>
   request<{ ok: true; at: number }>('/api/users/backup', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ name: body.name, contacts: body.contacts.map(({ name, phone, relation }) => ({ name, phone, relation })) }),
+    body: JSON.stringify({ name: body.name, gender: body.gender, contacts: body.contacts.map(({ name, phone, relation }) => ({ name, phone, relation })) }),
   });

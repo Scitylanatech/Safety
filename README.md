@@ -9,7 +9,9 @@ One codebase runs as a **web app** (shareable link, installable to the home scre
 | Feature | What it does |
 |---|---|
 | **Ride check** | Before entering a vehicle, photograph the car, number plate, driver and dashboard/interior. Each photo is stamped with the time and GPS location. Photos are **locked**: they can't be deleted until you start your next ride. They're also uploaded so they survive if the phone is taken. Optionally texts your contacts a link. |
-| **SOS** | Press and hold the SOS button, **or say your secret code word** during a ride. SafeNg texts your contacts your location, a Google Maps link and the **3 nearest police stations**, then **records audio in 20-second clips** and sends each one to a live incident page your contacts can open. |
+| **SOS (any emergency, any time)** | Press and hold the SOS button, **or say your secret code word** during a ride or safety watch. SafeNg texts your contacts your location, a Google Maps link and the **3 nearest police stations**, then **records audio in 20-second clips** and sends each one to a live incident page your contacts can open. After it goes out, the person can tap **what's happening**: one-chance/ride, kidnapping, rape/sexual assault, domestic violence, robbery/attack or something else. It shows on the contacts' page and in admin, never delaying the alert. A ride SOS is tagged one-chance automatically. |
+| **Safety watch** | For anytime situations that aren't a ride: walking home, meeting someone new, a tense night at home. Listens for the code word, and an optional **check-in timer** (30 min to 4 h) texts contacts 5 minutes after a missed check-in, with the last known location. The server keeps the timer, so it works even if the phone is taken. Checking in and ending need the code word. |
+| **Gender (optional)** | Female / Male / Prefer not to say. Shown on the contacts' live page and in admin, not in SMS. Backed up with contacts. |
 | **SOS contacts** | 3 contacts required, up to 5. Nigerian numbers are normalised (0803… → +234803…). |
 | **Crime report** | Category, description, photos, audio, automatic location and timestamp, optional anonymity. Saved offline and resendable if there is no network. |
 | **Discreet mode** | Black out the screen during an SOS while it keeps recording. Triple-tap to return. |
@@ -25,8 +27,8 @@ The Safeng logo (shield with a connected-dots S) is in [`brand/`](brand/) as SVG
 
 Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 
-- **Overview:** active SOS alerts (auto-refreshing), today's numbers
-- **SOS incidents:** location history, audio clips, police stations, the person's contacts, notes, close false alarms
+- **Overview:** active SOS alerts (auto-refreshing), today's numbers, SOS by type over 30 days
+- **SOS incidents:** emergency type (filter by type), where it came from (ride, safety watch, anytime), gender, location history, audio clips, police stations, the person's contacts, notes, close false alarms
 - **Crime reports:** photos and audio, status workflow (New → Reviewing → Sent to police → Closed), notes, CSV export
 - **Rides:** the vehicle and driver photos users took, linked to any SOS
 - **Hotspot map:** where SOS alerts and reports cluster (7/30/90/365 days)
@@ -122,7 +124,8 @@ npx expo run:android      # or: npx expo run:ios
 This deploys one service that hosts both the web app and the API (see `render.yaml`). Open the
 `https://….onrender.com` address it gives you on your phone. The free plan sleeps after 15 minutes
 idle (the first load takes ~1 minute) and its disk is wiped on restart, so upgrade and add a disk
-before real users rely on it.
+before real users rely on it. A sleeping server also can't send safety-watch check-in alerts on time:
+they go out only when something wakes it. Use a paid plan for watch timers to be reliable.
 
 **Other hosts:**
 

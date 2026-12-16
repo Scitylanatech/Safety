@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
+import { Banner, Button, Card, Chip, Field, H2, P, Screen } from '@/components/ui';
 import { useSosRecorder } from '@/hooks/useSosRecorder';
-import { resolveSos } from '@/lib/api';
+import { resolveSos, setSosType } from '@/lib/api';
+import { EMERGENCY_TYPES } from '@/lib/emergency';
 import { buildSosText, openSmsComposer, raiseSos } from '@/lib/sos';
-import type { Incident } from '@/lib/types';
+import type { EmergencyType, Incident } from '@/lib/types';
 import { containsCodeWord, formatDuration, uid } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
@@ -31,10 +32,16 @@ export default function SosScreen() {
   // Start a new incident if there isn't an unresolved one already.
   useEffect(() => {
     if (incident && !incident.resolvedAt) return;
+    const ride = app.ride && !app.ride.endedAt ? app.ride : undefined;
+    const watch = !ride && app.watch && !app.watch.endedAt ? app.watch : undefined;
     const placeholder: Incident = {
       id: uid(),
       startedAt: Date.now(),
       trigger: trigger === 'voice' ? 'voice' : 'button',
+      context: ride ? 'ride' : watch ? 'watch' : 'anytime',
+      // A ride SOS is a one-chance alert unless the person says otherwise; the server assumes the same.
+      type: ride ? 'one_chance' : undefined,
+      typeSynced: ride ? 'one_chance' : undefined,
       stations: [],
       contactsAlerted: 0,
       chunksSent: 0,
@@ -43,8 +50,14 @@ export default function SosScreen() {
     startingFor = placeholder.id;
     app.setIncident(placeholder);
     setPhase('alerting');
-    raiseSos({ name: app.profile.name, contacts: app.contacts, ride: app.ride && !app.ride.endedAt ? app.ride : undefined, trigger: placeholder.trigger })
-      .then((res) => app.updateIncident({ ...res, id: placeholder.id, startedAt: placeholder.startedAt }))
+    raiseSos({ name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, ride, watch, trigger: placeholder.trigger })
+      .then((res) => {
+        // Keep any type the person picked while the alert was sending.
+        const { type: _t, typeSynced: _s, context: _c, ...rest } = res;
+        app.updateIncident({ ...rest, id: placeholder.id, startedAt: placeholder.startedAt });
+        // The server ended the watch's check-in timer when it got the SOS.
+        if (watch && res.serverId && watch.serverId) app.updateWatch({ endedAt: Date.now(), endedBy: 'sos' }, watch.id);
+      })
       .catch(() => app.updateIncident({ offline: true }))
       .finally(() => {
         startingFor = null;
@@ -52,6 +65,19 @@ export default function SosScreen() {
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tell the server what's happening once we have an incident id (and again if it changes).
+  useEffect(() => {
+    if (!incident?.serverId || !incident.type || incident.type === incident.typeSynced) return;
+    const type = incident.type;
+    setSosType(incident.serverId, type)
+      .then(() => app.updateIncident({ typeSynced: type }))
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incident?.serverId, incident?.type, incident?.typeSynced]);
+
+  const pickType = (type: EmergencyType) => app.updateIncident({ type });
+  const typeInfo = EMERGENCY_TYPES.find((e) => e.key === incident?.type);
 
   // Don't let the Android back button dismiss an active SOS.
   useEffect(() => {
@@ -150,11 +176,29 @@ export default function SosScreen() {
         />
       </Card>
 
+      <Card style={{ gap: space(2) }}>
+        <H2>What's happening?</H2>
+        <P muted>Optional. Tap one so your contacts and the SafeNg team know how to help.</P>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
+          {EMERGENCY_TYPES.map((e) => (
+            <Chip key={e.key} label={e.label} selected={incident?.type === e.key} onPress={() => pickType(e.key)} />
+          ))}
+        </View>
+        {typeInfo ? <P>{typeInfo.hint}</P> : null}
+        {incident?.type && incident.serverId && incident.type !== incident.typeSynced ? <P muted>Sending…</P> : null}
+        {incident?.type && incident.offline ? <P muted>Couldn't reach SafeNg. Your contacts only get the SMS.</P> : null}
+      </Card>
+
       {incident?.offline ? (
         <Button
           title="Open SMS again"
           variant="danger"
-          onPress={() => openSmsComposer(app.contacts.map((c) => c.phone), buildSosText(app.profile.name, incident.location, incident.stations))}
+          onPress={() =>
+            openSmsComposer(
+              app.contacts.map((c) => c.phone),
+              buildSosText(app.profile.name, incident.location, incident.stations, incident.context === 'watch' ? app.watch : undefined),
+            )
+          }
         />
       ) : null}
 

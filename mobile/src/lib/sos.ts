@@ -4,11 +4,13 @@ import { Linking, Platform } from 'react-native';
 import { startSos } from './api';
 import { getFix, withAddress } from './location';
 import { stationsForSos } from './police';
-import type { Contact, GeoPoint, Incident, Ride, Station } from './types';
+import { situationLabel } from './emergency';
+import type { Contact, Gender, GeoPoint, Incident, Ride, Station, Watch } from './types';
 import { mapsLink, uid, withTimeout } from './util';
 
-export function buildSosText(name: string, location: GeoPoint | undefined, stations: Station[]) {
+export function buildSosText(name: string, location: GeoPoint | undefined, stations: Station[], watch?: Watch) {
   const lines = [`SOS! ${name} needs help.`];
+  if (watch) lines.push(`On a safety watch (${situationLabel(watch.situation)}${watch.note ? `: ${watch.note}` : ''}).`);
   if (location) lines.push(`Location: ${mapsLink(location)}${location.address ? ` (${location.address})` : ''}`);
   if (stations.length) {
     lines.push('Nearest police:');
@@ -37,8 +39,12 @@ export async function raiseSos(opts: {
   name: string;
   contacts: Contact[];
   ride?: Ride;
+  /** Active safety watch, if any (ignored when on a ride). */
+  watch?: Watch;
+  gender?: Gender;
   trigger: Incident['trigger'];
 }): Promise<Incident> {
+  const watch = opts.ride ? undefined : opts.watch;
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
 
   let location = await getFix({ fast: true, timeoutMs: 6000 });
@@ -49,6 +55,9 @@ export async function raiseSos(opts: {
     id: uid(),
     startedAt: Date.now(),
     trigger: opts.trigger,
+    context: opts.ride ? 'ride' : watch ? 'watch' : 'anytime',
+    type: opts.ride ? 'one_chance' : undefined,
+    typeSynced: opts.ride ? 'one_chance' : undefined,
     location,
     stations,
     contactsAlerted: 0,
@@ -56,7 +65,15 @@ export async function raiseSos(opts: {
   };
 
   const res = await withTimeout(
-    startSos({ name: opts.name, contacts: opts.contacts, location, stations, rideId: opts.ride?.serverId }),
+    startSos({
+      name: opts.name,
+      gender: opts.gender,
+      contacts: opts.contacts,
+      location,
+      stations,
+      rideId: opts.ride?.serverId,
+      watchId: watch?.serverId,
+    }),
     10000,
   );
   if (res) {
@@ -66,7 +83,7 @@ export async function raiseSos(opts: {
   // Fallback: no server. Let the user send the alert from their own SMS app.
   await openSmsComposer(
     opts.contacts.map((c) => c.phone),
-    buildSosText(opts.name, location, stations) + (opts.ride?.shareUrl ? `\nCar photos: ${opts.ride.shareUrl}` : ''),
+    buildSosText(opts.name, location, stations, watch) + (opts.ride?.shareUrl ? `\nCar photos: ${opts.ride.shareUrl}` : ''),
   ).catch(() => {});
   return { ...incident, offline: true };
 }

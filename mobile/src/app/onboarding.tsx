@@ -6,12 +6,15 @@ import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { signInWithGoogle, type SignInResult } from '@/lib/api';
 import { uid } from '@/lib/util';
 import { Banner, Button, Card, Field, H1, H2, P, Screen } from '@/components/ui';
+import { GenderPicker } from '@/components/GenderPicker';
+import type { Gender } from '@/lib/types';
 import { ensureLocationPermission } from '@/lib/location';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 
 export default function Onboarding() {
   const app = useApp();
   const [name, setName] = useState(app.profile.name);
+  const [gender, setGender] = useState<Gender | undefined>(app.profile.gender);
   const [codeWord, setCodeWord] = useState(app.profile.codeWord);
   const [contacts, setContacts] = useState(app.contacts);
   const [touched, setTouched] = useState(false);
@@ -22,6 +25,7 @@ export default function Onboarding() {
     app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google });
     if (r.backup?.contacts.length) {
       if (r.backup.name) setName(r.backup.name);
+      if (r.backup.gender) setGender(r.backup.gender);
       setContacts(r.backup.contacts.map((c) => ({ ...c, id: uid() })));
       setRestoreMsg({ tone: 'success', text: `Welcome back! Restored ${r.backup.contacts.length} contacts. Set your code word to finish.` });
     } else {
@@ -40,7 +44,7 @@ export default function Onboarding() {
   const finish = async () => {
     setTouched(true);
     if (!valid) return;
-    app.setProfile({ name: name.trim(), codeWord: codeWord.trim(), onboarded: true });
+    app.setProfile({ name: name.trim(), gender, codeWord: codeWord.trim(), onboarded: true });
     app.setContacts(contacts);
     await ensureLocationPermission().catch(() => {});
     router.replace('/');
@@ -65,6 +69,7 @@ export default function Onboarding() {
         <H2>1. Your name</H2>
         <P muted>Shown in the SOS message your contacts receive.</P>
         <Field label="Full name" value={name} onChangeText={setName} placeholder="e.g. Ada Okafor" autoCapitalize="words" />
+        <GenderPicker value={gender} onChange={setGender} />
       </Card>
 
       <Card>
@@ -76,7 +81,7 @@ export default function Onboarding() {
       <Card>
         <H2>3. Secret code word</H2>
         <P muted>
-          During a ride, saying this word out loud raises an SOS without touching your phone. Choose something you would
+          During a ride or safety watch, saying this word out loud raises an SOS without touching your phone. Choose something you would
           not say by accident, but can say naturally, e.g. "pineapple" or "uncle Tunde".
         </P>
         <Field

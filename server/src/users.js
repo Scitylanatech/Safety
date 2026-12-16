@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import * as db from './db.js';
 import { googleClientIds, verifyGoogleIdToken } from './google.js';
 import { codeEmail, sendEmail } from './mail.js';
+import { cleanGender } from './emergency.js';
 
 const isInstallId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 const clean = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
@@ -93,10 +94,11 @@ export function usersRouter(rateLimit) {
 
   // Called by the app on open. Creates the user on first launch, then just updates "last seen".
   r.post('/users/register', rateLimit(60, 60 * 60_000), async (req, res) => {
-    const { installId, name, platform, contactsCount, appVersion } = req.body || {};
+    const { installId, name, gender, platform, contactsCount, appVersion } = req.body || {};
     if (!isInstallId(installId)) return res.status(400).json({ error: 'installId required' });
     const fields = {
       name: clean(name, 60) || undefined,
+      gender: cleanGender(gender),
       platform: PLATFORMS.includes(platform) ? platform : 'unknown',
       contactsCount: Math.max(0, Math.min(5, Number(contactsCount) || 0)),
       appVersion: clean(appVersion, 20) || undefined,
@@ -214,7 +216,7 @@ export function usersRouter(rateLimit) {
       .map((c) => ({ name: clean(c?.name, 60), phone: clean(c?.phone, 20), relation: clean(c?.relation, 40) || undefined }))
       .filter((c) => c.name && /^\+?\d{10,15}$/.test(c.phone));
     await db.update('users', user.id, (u) => {
-      u.backup = { name: clean(req.body?.name, 60), contacts, at: Date.now() };
+      u.backup = { name: clean(req.body?.name, 60), gender: cleanGender(req.body?.gender), contacts, at: Date.now() };
       u.contactsCount = contacts.length;
     });
     res.json({ ok: true, at: Date.now() });

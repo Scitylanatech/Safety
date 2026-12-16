@@ -4,6 +4,7 @@ import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
 import { iconLinks, markSvg } from './brand.js';
+import { CONTEXTS, EMERGENCY_TYPES, GENDERS, WATCH_SITUATIONS } from './emergency.js';
 import {
   MIN_PASSWORD,
   ROLES,
@@ -148,6 +149,11 @@ const incidentBadge = (i) =>
   i.resolved
     ? `<span class="badge b-green">${i.closedBy === 'admin' ? `Closed by ${esc(i.closedByName || 'admin')}` : 'Safe'}</span>`
     : `<span class="badge b-red">ACTIVE</span>`;
+const typeBadge = (i) =>
+  i.type
+    ? `<span class="badge ${i.type === 'missed_checkin' ? 'b-amber' : 'b-blue'}">${esc(EMERGENCY_TYPES[i.type] || i.type)}</span>`
+    : '<span class="muted">Not given</span>';
+const genderLabel = (g) => (g && g !== 'unspecified' ? GENDERS[g] : '');
 const statusBadge = (s) =>
   `<span class="badge ${{ new: 'b-red', reviewing: 'b-amber', forwarded: 'b-blue', closed: 'b-green' }[s] || ''}">${esc(REPORT_STATUSES[s] || s)}</span>`;
 
@@ -280,6 +286,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
         <div class="stat"><span class="muted">Reports · 7 days</span><b>${since(reports, 7 * DAY)}</b></div>
         <div class="stat"><span class="muted">Rides · last 24 h</span><b>${since(rides, DAY)}</b></div>
       </div>
+      ${byTypeStats(incidents)}
       <h2>App users</h2>
       <div class="stats">
         <a class="stat" href="/admin/app-users" style="color:inherit;text-decoration:none"><span class="muted">Total users</span><b>${users.length}</b></a>
@@ -295,13 +302,24 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
   });
 
   // --- incidents ---
+  function byTypeStats(incidents) {
+    const recent = incidents.filter((i) => Date.now() - i.createdAt < 30 * DAY);
+    if (!recent.length) return '';
+    const counts = recent.reduce((m, i) => ((m[i.type || 'none'] = (m[i.type || 'none'] || 0) + 1), m), {});
+    return `<h2>SOS by type · last 30 days</h2><div class="stats">${Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, n]) => `<a class="stat" href="/admin/incidents?type=${esc(k)}" style="color:inherit;text-decoration:none"><span class="muted">${esc(EMERGENCY_TYPES[k] || 'Type not given')}</span><b>${n}</b></a>`)
+      .join('')}</div>`;
+  }
+
   function incidentTable(rows) {
-    return `<table><thead><tr><th>Started</th><th>Person</th><th>Last location</th><th>Clips</th><th>Status</th></tr></thead><tbody>
+    return `<table><thead><tr><th>Started</th><th>Person</th><th>Emergency</th><th>Last location</th><th>Clips</th><th>Status</th></tr></thead><tbody>
     ${rows
       .map((i) => {
         const l = lastLoc(i);
         return `<tr ${rowLink(`/admin/incidents/${esc(i.id)}`)}><td>${esc(time(i.createdAt))}<br><span class="muted">${ago(i.createdAt)}</span></td>
-        <td>${esc(i.name)}</td><td>${place(l)}${l ? `<br><span class="muted">updated ${ago(l.at)}</span>` : ''}</td>
+        <td>${esc(i.name)}${genderLabel(i.gender) ? `<br><span class="muted">${esc(genderLabel(i.gender))}</span>` : ''}</td>
+        <td>${typeBadge(i)}<br><span class="muted">${esc(CONTEXTS[i.context] || '')}</span></td><td>${place(l)}${l ? `<br><span class="muted">updated ${ago(l.at)}</span>` : ''}</td>
         <td>${i.audio.length}</td><td>${incidentBadge(i)}</td></tr>`;
       })
       .join('')}</tbody></table>`;
@@ -312,12 +330,18 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
     let rows = db.all('incidents');
     if (status === 'active') rows = rows.filter((i) => !i.resolved);
     if (status === 'resolved') rows = rows.filter((i) => i.resolved);
-    const f = (s, label) => `<a href="?status=${s}" class="${status === s ? 'on' : ''}">${label}</a>`;
+    const type = req.query.type === 'none' || EMERGENCY_TYPES[req.query.type] ? req.query.type : '';
+    if (type) rows = rows.filter((i) => (i.type || 'none') === type);
+    const qs = (st, ty) => `?status=${st}${ty ? `&type=${encodeURIComponent(ty)}` : ''}`;
+    const f = (s, label) => `<a href="${qs(s, type)}" class="${status === s ? 'on' : ''}">${label}</a>`;
+    const tf = (t, label) => `<a href="${qs(status, t)}" class="${type === t ? 'on' : ''}">${esc(label)}</a>`;
     page(res, {
       title: 'SOS incidents',
       active: '/admin/incidents',
       refresh: status === 'active' ? 20 : undefined,
-      body: `<h1>SOS incidents</h1><div class="filters">${f('all', 'All')}${f('active', 'Active')}${f('resolved', 'Resolved')}<span class="muted">${rows.length} shown${rows.length > 300 ? ' (latest 300)' : ''}</span></div>
+      body: `<h1>SOS incidents</h1>
+      <div class="filters">${tf('', 'All types')}${Object.entries(EMERGENCY_TYPES).map(([k, v]) => tf(k, v)).join('')}${tf('none', 'Type not given')}</div>
+      <div class="filters">${f('all', 'All')}${f('active', 'Active')}${f('resolved', 'Resolved')}<span class="muted">${rows.length} shown${rows.length > 300 ? ' (latest 300)' : ''}</span></div>
       ${rows.length ? incidentTable(rows.slice(0, 300)) : '<p class="muted">None.</p>'}`,
     });
   });
@@ -328,12 +352,15 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
     if (!i) return res.status(404).send('Not found');
     const l = lastLoc(i);
     const ride = i.rideId && db.get('rides', i.rideId);
+    const watch = i.watchId && db.get('watches', i.watchId);
     page(res, {
       title: `SOS: ${i.name}`,
       active: '/admin/incidents',
       refresh: i.resolved ? undefined : 20,
       body: `<p><a href="/admin/incidents">← All incidents</a></p>
       <h1>SOS: ${esc(i.name)} ${incidentBadge(i)}</h1>
+      <p><b>Emergency:</b> ${typeBadge(i)}${i.typeAt ? ` <span class="muted">set ${esc(time(i.typeAt))}</span>` : ''} · <b>Where from:</b> ${esc(CONTEXTS[i.context] || 'Anytime SOS')}${genderLabel(i.gender) ? ` · <b>Gender:</b> ${esc(genderLabel(i.gender))}` : ''}</p>
+      ${watch ? `<p><b>Safety watch:</b> ${esc(WATCH_SITUATIONS[watch.situation] || 'Other')}${watch.note ? `: ${esc(watch.note)}` : ''} <span class="muted">· started ${esc(time(watch.createdAt))}${watch.deadline ? ` · check-in due ${esc(time(watch.deadline))}` : ''}${watch.checkIns?.length ? ` · ${watch.checkIns.length} check-ins` : ''}</span></p>` : ''}
       <p class="muted">Started ${esc(time(i.createdAt))} (${ago(i.createdAt)})${i.resolvedAt ? ` · ended ${esc(time(i.resolvedAt))}` : ''} · <a href="/i/${esc(i.id)}" target="_blank" rel="noopener">contacts' view</a></p>
       <div class="two">
         <div class="card"><h2 style="margin-top:0">Last known location</h2>
@@ -535,11 +562,12 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
       <form class="filters" method="get">${f('all', 'All')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}
         <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name${can(user, 'responder') ? ' or email' : ''}">
         <span class="muted">${rows.length} shown${rows.length > 500 ? ' (latest 500)' : ''}</span></form>
-      ${rows.length ? `<table><thead><tr><th>User</th><th>Verified email</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
+      ${rows.length ? `<table><thead><tr><th>User</th><th>Gender</th><th>Verified email</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
       ${rows
         .slice(0, 500)
         .map(
           (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || 'Unnamed')}</b></td>
+          <td>${esc(GENDERS[u.gender] || '—')}</td>
           <td>${emailOf(u) ? esc(can(user, 'responder') ? emailOf(u) : maskEmail(emailOf(u))) : '<span class="muted">—</span>'}</td>
           <td>${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}</td><td>${esc(time(u.createdAt))}</td>
           <td>${u.lastSeenAt ? ago(u.lastSeenAt) : '—'}</td><td>${u.contactsCount ?? '—'}</td>
@@ -565,6 +593,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
       <h1>${esc(u.name || u.google?.name || 'Unnamed user')}</h1>
       <div class="two"><div class="card">
         <p><b>Email:</b> ${u.email || u.google ? `${esc(full ? u.email || u.google.email : maskEmail(u.email || u.google.email))} <span class="badge b-green">verified${u.google ? ' · Google' : ''}</span>` : '<span class="muted">Not verified</span>'}<br>
+        <b>Gender:</b> ${esc(GENDERS[u.gender] || 'Not given')}<br>
         <b>Platform:</b> ${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}${u.appVersion ? ` · v${esc(u.appVersion)}` : ''}<br>
         <b>Joined:</b> ${esc(time(u.createdAt))}<br><b>Last active:</b> ${u.lastSeenAt ? `${esc(time(u.lastSeenAt))} (${ago(u.lastSeenAt)})` : '—'}<br>
         <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}</p>
@@ -573,7 +602,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
         ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2><ul>${u.backup.contacts.map((c) => `<li>${esc(c.name)}${c.relation ? ` (${esc(c.relation)})` : ''} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></li>`).join('')}</ul>` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
       </div></div>
       <h2>SOS incidents (${incidents.length})</h2>
-      ${incidents.length ? `<ul>${incidents.map((i) => `<li><a href="/admin/incidents/${esc(i.id)}">${esc(time(i.createdAt))}</a> ${incidentBadge(i)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
+      ${incidents.length ? `<ul>${incidents.map((i) => `<li><a href="/admin/incidents/${esc(i.id)}">${esc(time(i.createdAt))}</a> ${typeBadge(i)} ${incidentBadge(i)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
       <h2>Rides (${rides.length})</h2>
       ${rides.length ? `<ul>${rides.map((x) => `<li><a href="/admin/rides/${esc(x.id)}">${esc(time(x.createdAt))}</a>${x.plate ? ` · ${esc(x.plate)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
       <h2>Crime reports (${reports.length})</h2>
@@ -624,7 +653,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
       ...db
         .all('incidents')
         .filter((i) => i.locations[0] && i.createdAt >= since)
-        .map((i) => ({ t: 'sos', lat: i.locations[0].lat, lng: i.locations[0].lng, title: `SOS: ${i.name}`, when: time(i.createdAt), href: `/admin/incidents/${i.id}`, active: !i.resolved })),
+        .map((i) => ({ t: 'sos', lat: i.locations[0].lat, lng: i.locations[0].lng, title: `SOS: ${i.name}${i.type ? ` · ${EMERGENCY_TYPES[i.type]}` : ''}`, when: time(i.createdAt), href: `/admin/incidents/${i.id}`, active: !i.resolved })),
     ].slice(0, 2000);
     const nonce = crypto.randomBytes(16).toString('base64');
     // OSM's tile usage policy requires a Referer, so relax the admin-wide no-referrer here.

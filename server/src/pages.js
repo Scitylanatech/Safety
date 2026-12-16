@@ -2,6 +2,7 @@
 // unguessable id in the URL is the access token, so never list or index these.
 
 import { iconLinks, markSvg } from './brand.js';
+import { EMERGENCY_TYPES, GENDERS, WATCH_SITUATIONS } from './emergency.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -23,6 +24,7 @@ ${iconLinks}
   .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1.1rem;letter-spacing:-.02em;margin-bottom:12px}
   .banner{background:var(--red);color:#fff;padding:14px 16px;border-radius:10px;font-weight:600}
   .ok{background:#12b76a}
+  .facts{margin:12px 0 0;padding:0;list-style:none}.facts li{margin:0 0 4px}
   section{margin-top:20px}
   h2{font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 8px}
   a.btn{display:inline-block;padding:10px 14px;border-radius:8px;background:var(--navy);color:#fff;text-decoration:none;margin:4px 6px 4px 0}
@@ -44,12 +46,24 @@ function photosHtml(photos = []) {
     .join('')}</div>`;
 }
 
-export function incidentPage(inc, ride) {
+export function incidentPage(inc, ride, watch) {
   const last = inc.locations[inc.locations.length - 1];
+  const missed = inc.type === 'missed_checkin';
+  const headline = inc.resolved
+    ? missed
+      ? `${esc(inc.name)} checked in and is safe (${esc(time(inc.resolvedAt))})`
+      : `${esc(inc.name)} marked themselves SAFE at ${esc(time(inc.resolvedAt))}`
+    : missed
+      ? `⚠️ ${esc(inc.name)} missed a safety check-in`
+      : `🚨 SOS from ${esc(inc.name)}`;
+  const facts = [
+    inc.type && !missed ? `<li><strong>What's happening:</strong> ${esc(EMERGENCY_TYPES[inc.type])}</li>` : '',
+    inc.gender && inc.gender !== 'unspecified' ? `<li><strong>Gender:</strong> ${esc(GENDERS[inc.gender])}</li>` : '',
+    watch ? `<li><strong>Safety watch:</strong> ${esc(WATCH_SITUATIONS[watch.situation] || 'Other')}${watch.note ? `: ${esc(watch.note)}` : ''} <span class="muted">(started ${esc(time(watch.createdAt))}${watch.deadline && missed ? `, check-in was due ${esc(time(watch.deadline))}` : ''})</span></li>` : '',
+  ].join('');
   const body = `
-  <div class="banner ${inc.resolved ? 'ok' : ''}">${
-    inc.resolved ? `${esc(inc.name)} marked themselves SAFE at ${esc(time(inc.resolvedAt))}` : `🚨 SOS from ${esc(inc.name)}`
-  }</div>
+  <div class="banner ${inc.resolved ? 'ok' : ''}">${headline}</div>
+  ${facts ? `<ul class="facts">${facts}</ul>` : ''}
   <p class="muted">Started ${esc(time(inc.createdAt))}. This page refreshes every 15 seconds.</p>
 
   <section><h2>Last known location</h2>
@@ -66,11 +80,11 @@ export function incidentPage(inc, ride) {
     <p>Emergency lines: <a href="tel:112">112</a> · <a href="tel:199">199</a></p>
   </section>
 
-  <section><h2>Audio recordings (${inc.audio.length})</h2>
+  ${missed && !inc.audio.length ? '' : `<section><h2>Audio recordings (${inc.audio.length})</h2>
     ${inc.audio.length ? `<ol>${inc.audio
       .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio></li>`)
       .join('')}</ol>` : '<p class="muted">Waiting for the first recording…</p>'}
-  </section>
+  </section>`}
 
   ${ride ? `<section><h2>Vehicle photos taken before the ride</h2>
     ${ride.plate ? `<p>Plate number: <strong>${esc(ride.plate)}</strong></p>` : ''}
@@ -82,7 +96,7 @@ export function incidentPage(inc, ride) {
     .reverse()
     .map((l) => `<li><a href="${mapsUrl(l)}">${esc(l.address || `${l.lat}, ${l.lng}`)}</a> <span class="muted">${esc(time(l.at))}</span></li>`)
     .join('')}</ol></section>` : ''}`;
-  return layout(`SOS: ${inc.name}`, body, { refresh: inc.resolved ? undefined : 15 });
+  return layout(`${missed ? 'Missed check-in' : 'SOS'}: ${inc.name}`, body, { refresh: inc.resolved ? undefined : 15 });
 }
 
 export function ridePage(ride) {

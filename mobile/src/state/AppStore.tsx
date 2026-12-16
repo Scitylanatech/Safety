@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteMediaFolder } from '@/lib/media';
-import type { Account, Contact, Incident, Profile, Report, Ride } from '@/lib/types';
+import type { Account, Contact, Incident, Profile, Report, Ride, Watch } from '@/lib/types';
 import { uid } from '@/lib/util';
 
 export const MIN_CONTACTS = 3;
@@ -11,6 +11,7 @@ type State = {
   profile: Profile;
   contacts: Contact[];
   ride?: Ride;
+  watch?: Watch;
   incident?: Incident;
   reports: Report[];
   account: Account;
@@ -33,6 +34,9 @@ type Store = State & {
   startRide: (ride: Ride) => Promise<void>;
   /** Patch the current ride; pass rideId to ignore the patch if the ride has since been replaced. */
   updateRide: (patch: Partial<Ride>, rideId?: string) => void;
+  setWatch: (w: Watch | undefined) => void;
+  /** Patch the current watch; pass watchId to ignore the patch if the watch has since been replaced. */
+  updateWatch: (patch: Partial<Watch>, watchId?: string) => void;
   setIncident: (i: Incident | undefined) => void;
   updateIncident: (patch: Partial<Incident>) => void;
   saveReport: (r: Report) => void;
@@ -83,6 +87,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       startRide,
       updateRide: (p, rideId) =>
         patch((s) => (s.ride && (!rideId || s.ride.id === rideId) ? { ride: { ...s.ride, ...p } } : {})),
+      setWatch: (watch) => patch(() => ({ watch })),
+      updateWatch: (p, watchId) =>
+        patch((s) => (s.watch && (!watchId || s.watch.id === watchId) ? { watch: { ...s.watch, ...p } } : {})),
       setIncident: (incident) => patch(() => ({ incident })),
       updateIncident: (p) => patch((s) => (s.incident ? { incident: { ...s.incident, ...p } } : {})),
       saveReport: (r) => patch((s) => ({ reports: [r, ...s.reports.filter((x) => x.id !== r.id)] })),

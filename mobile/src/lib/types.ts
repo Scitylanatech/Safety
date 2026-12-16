@@ -30,12 +30,42 @@ export type Ride = {
   uploadError?: string;
 };
 
-export type Profile = { name: string; codeWord: string; onboarded: boolean };
+export type Gender = 'female' | 'male' | 'unspecified';
+
+export type Profile = { name: string; codeWord: string; onboarded: boolean; gender?: Gender };
+
+/** What the person says is happening, picked after the SOS has gone out. */
+export type EmergencyType = 'one_chance' | 'kidnapping' | 'sexual_assault' | 'domestic_violence' | 'robbery' | 'other';
+
+export type WatchSituation = 'walking' | 'meeting' | 'home' | 'night_out' | 'travel' | 'other';
+
+/** Safety watch: code word listening and a check-in timer for situations that aren't a ride. */
+export type Watch = {
+  id: string;
+  createdAt: number;
+  endedAt?: number;
+  endedBy?: 'user' | 'sos';
+  situation: WatchSituation;
+  note?: string;
+  listening: boolean;
+  /** When the person must next check in. Contacts are texted 5 minutes after this. */
+  deadline?: number;
+  /** Chosen check-in interval in minutes (0 = no timer); reused for the next check-in. */
+  intervalMin: number;
+  lastCheckInAt?: number;
+  serverId?: string;
+  /** Set when the server couldn't be reached, so the timer isn't protecting them. */
+  syncError?: string;
+};
 
 export type Incident = {
   id: string;
   startedAt: number;
   trigger: 'button' | 'voice';
+  context?: 'ride' | 'watch' | 'anytime';
+  type?: EmergencyType;
+  /** The type the server has been told about. */
+  typeSynced?: EmergencyType;
   serverId?: string;
   url?: string;
   /** True when the server could not be reached and we fell back to the phone's SMS app. */
@@ -74,4 +104,4 @@ export type Account = {
   backupAt?: number;
 };
 
-export type Backup = { name: string; contacts: { name: string; phone: string; relation?: string }[]; at: number };
+export type Backup = { name: string; gender?: Gender; contacts: { name: string; phone: string; relation?: string }[]; at: number };
