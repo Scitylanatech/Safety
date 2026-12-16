@@ -50,7 +50,7 @@ export default function Settings() {
           Your contacts, photos and recordings stay on this phone until you raise an SOS, share a ride or send a report.
           Then they are sent to the SafeNg server so your contacts can see them via a private link.
         </P>
-        <P muted>Server: {API_URL}</P>
+        <P muted>Server: {API_URL || 'this website'}</P>
       </Card>
     </Screen>
   );

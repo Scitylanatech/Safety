@@ -2,7 +2,8 @@ import { Platform } from 'react-native';
 import { appendMedia } from './media';
 import type { Contact, GeoPoint, Report, Ride, Station } from './types';
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000').replace(/\/$/, '');
+// On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:4000')).replace(/\/$/, '');
 
 async function request<T>(path: string, init: RequestInit, timeoutMs = 15000): Promise<T> {
   const ctrl = new AbortController();

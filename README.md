@@ -58,6 +58,17 @@ npx expo run:android      # or: npx expo run:ios
 
 ## Deploying
 
+**Quickest: one click on Render (free).**
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Scitylanatech/Safety)
+
+This deploys one service that hosts both the web app and the API (see `render.yaml`). Open the
+`https://….onrender.com` address it gives you on your phone. The free plan sleeps after 15 minutes
+idle (the first load takes ~1 minute) and its disk is wiped on restart, so upgrade and add a disk
+before real users rely on it.
+
+**Other hosts:**
+
 - **Server:** any Node host (Render, Railway, Fly.io, a VPS). Set `PUBLIC_URL` to its https address
   (contacts open it from the SMS), set `SMS_PROVIDER` and its keys, and mount a persistent disk at `DATA_DIR`.
 - **Web app:** `cd mobile && npm run build:web`, then host the `dist/` folder on any static host

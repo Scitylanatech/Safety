@@ -3,6 +3,7 @@ import cors from 'cors';
 import multer from 'multer';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import fs from 'node:fs';
 import * as db from './db.js';
 import { UPLOAD_DIR } from './db.js';
 import { sendSms } from './sms.js';
@@ -11,7 +12,9 @@ import { nearestStations } from './police.js';
 
 const PORT = Number(process.env.PORT || 4000);
 // The address contacts open from their SMS. Must be reachable from the internet in production.
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const CONFIGURED_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+// Links in SMS must point at the public address. Use the configured one, else the address the request came in on.
+const publicUrl = (req) => CONFIGURED_URL || `${req.protocol}://${req.get('host')}`;
 const MAX_CONTACTS = 5;
 
 const app = express();
@@ -106,7 +109,7 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
       location: parseLocation(labels[i]?.location),
     })),
   });
-  const url = `${PUBLIC_URL}/r/${id}`;
+  const url = `${publicUrl(req)}/r/${id}`;
   // Optional: text the contacts that a ride has started, with the vehicle photos link.
   let notified = 0;
   if (meta.notify) {
@@ -169,7 +172,7 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
     resolved: false,
   });
 
-  const url = `${PUBLIC_URL}/i/${id}`;
+  const url = `${publicUrl(req)}/i/${id}`;
   const sent = await sendSms(phones, sosMessage(inc, url));
   res.json({ id, url, sent, message: sosMessage(inc, url) });
 });
@@ -198,7 +201,7 @@ app.post('/api/sos/:id/resolve', async (req, res) => {
     i.resolvedAt = Date.now();
   });
   if (!inc) return res.status(404).json({ error: 'Not found' });
-  await sendSms(inc.phones, `${inc.name} has marked themselves SAFE. Thank you for looking out for them. ${PUBLIC_URL}/i/${inc.id}`);
+  await sendSms(inc.phones, `${inc.name} has marked themselves SAFE. Thank you for looking out for them. ${publicUrl(req)}/i/${inc.id}`);
   res.json({ ok: true });
 });
 
@@ -244,9 +247,18 @@ app.use('/media', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', m
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 
+// Serve the web app (mobile/dist from `npm run build:web`) from the same address, so phones
+// need only one link and the app finds the API on its own origin.
+const WEB_DIR = path.resolve(process.env.WEB_DIR || '../mobile/dist');
+if (fs.existsSync(path.join(WEB_DIR, 'index.html'))) {
+  app.use(express.static(WEB_DIR, { index: 'index.html' }));
+  app.get(/^\/(?!api\/|media\/).*/, (_req, res) => res.sendFile(path.join(WEB_DIR, 'index.html')));
+  console.log(`Serving web app from ${WEB_DIR}`);
+}
+
 app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(err instanceof multer.MulterError ? 400 : 500).json({ error: err.message || 'Server error' });
 });
 
-app.listen(PORT, () => console.log(`SafeNg server on ${PUBLIC_URL} (SMS: ${process.env.SMS_PROVIDER || 'console'})`));
+app.listen(PORT, () => console.log(`SafeNg server on port ${PORT} (SMS: ${process.env.SMS_PROVIDER || 'console'})`));
