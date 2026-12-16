@@ -1,8 +1,7 @@
 // Web: Google's official "Sign in with Google" button (Google Identity Services).
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { View } from 'react-native';
 import { getConfig } from '@/lib/api';
-import { colors } from '@/theme';
 import { P } from './ui';
 
 type GoogleId = {
@@ -61,8 +60,8 @@ export function GoogleSignInButton({ onCredential }: { onCredential: (credential
     };
   }, [clientId]);
 
-  if (clientId === undefined) return <ActivityIndicator color={colors.muted} />;
-  if (clientId === null) return <P muted>Google sign-in isn't switched on yet.</P>;
+  // Hidden entirely until the server has a Google client ID.
+  if (!clientId) return null;
   if (failed) return <P muted>Couldn't load Google sign-in. Check your connection.</P>;
   return (
     <View

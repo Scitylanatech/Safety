@@ -16,6 +16,20 @@ services:
         sync: false
       - key: ADMIN_PASSWORD     # 10+ characters; add more admins with roles inside the dashboard
         sync: false
+      - key: EMAIL_PROVIDER     # console (codes appear in Logs) | brevo | resend | smtp
+        value: console
+      - key: EMAIL_FROM         # sender address, e.g. no-reply@yourdomain.com
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
       - key: GOOGLE_CLIENT_ID   # optional: enables "Sign in with Google" for app users (see README)
         sync: false
       - key: SMS_PROVIDER

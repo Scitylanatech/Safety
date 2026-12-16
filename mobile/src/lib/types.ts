@@ -68,6 +68,8 @@ export type Account = {
   installId: string;
   userId?: string;
   token?: string;
+  /** Verified email (by code or Google). Set means signed in. */
+  email?: string;
   google?: GoogleProfile;
   backupAt?: number;
 };

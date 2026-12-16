@@ -1,0 +1,60 @@
+// Email delivery. EMAIL_PROVIDER = console | brevo | resend | smtp.
+// "console" only logs the email (handy before a provider is set up).
+const provider = (process.env.EMAIL_PROVIDER || 'console').toLowerCase();
+const FROM_EMAIL = process.env.EMAIL_FROM || 'no-reply@safeng.local';
+const FROM_NAME = process.env.EMAIL_FROM_NAME || 'SafeNg';
+
+async function viaBrevo({ to, subject, text, html }) {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ sender: { name: FROM_NAME, email: FROM_EMAIL }, to: [{ email: to }], subject, textContent: text, htmlContent: html }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Brevo ${res.status}: ${await res.text()}`);
+}
+
+async function viaResend({ to, subject, text, html }) {
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: `${FROM_NAME} <${FROM_EMAIL}>`, to: [to], subject, text, html }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
+}
+
+let transport;
+async function viaSmtp({ to, subject, text, html }) {
+  if (!transport) {
+    const nodemailer = (await import('nodemailer')).default;
+    const port = Number(process.env.SMTP_PORT || 465);
+    transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      connectionTimeout: 15_000,
+    });
+  }
+  await transport.sendMail({ from: `"${FROM_NAME}" <${FROM_EMAIL}>`, to, subject, text, html });
+}
+
+/** Send one email. Throws if the provider rejects it. */
+export async function sendEmail(msg) {
+  if (provider === 'brevo') return viaBrevo(msg);
+  if (provider === 'resend') return viaResend(msg);
+  if (provider === 'smtp') return viaSmtp(msg);
+  console.log(`[email:console] -> ${msg.to}\nSubject: ${msg.subject}\n${msg.text}\n`);
+}
+
+export function codeEmail(code) {
+  const text = `Your SafeNg verification code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for this, you can ignore this email. Nobody from SafeNg will ever ask you for this code.`;
+  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:auto;padding:24px;color:#101828">
+  <h2 style="margin:0 0 8px">🛡️ SafeNg</h2>
+  <p>Your verification code is:</p>
+  <p style="font-size:32px;font-weight:800;letter-spacing:8px;margin:16px 0">${code}</p>
+  <p style="color:#475467">It expires in 10 minutes. If you didn't ask for this, you can ignore this email.<br>Nobody from SafeNg will ever ask you for this code.</p>
+</div>`;
+  return { subject: `${code} is your SafeNg code`, text, html };
+}

@@ -263,7 +263,7 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
     const users = listAppUsers();
     const activeUsers = users.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY).length;
     const newToday = since(users, DAY);
-    const googleUsers = users.filter((u) => u.google).length;
+    const verifiedUsers = users.filter((u) => u.email || u.google).length;
 
     page(res, {
       title: 'Overview',
@@ -282,7 +282,7 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
         <a class="stat" href="/admin/app-users" style="color:inherit;text-decoration:none"><span class="muted">Total users</span><b>${users.length}</b></a>
         <div class="stat"><span class="muted">Active · last 7 days</span><b>${activeUsers}</b></div>
         <div class="stat"><span class="muted">New · last 24 h</span><b>${newToday}</b></div>
-        <div class="stat"><span class="muted">Signed in with Google</span><b>${googleUsers}</b></div>
+        <div class="stat"><span class="muted">Verified email</span><b>${verifiedUsers}</b></div>
       </div>
       <h2>🚨 Active SOS (${active.length})</h2>
       ${active.length ? incidentTable(active) : '<p class="muted">No active SOS right now. This page refreshes every 20 seconds.</p>'}
@@ -506,13 +506,14 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
   r.get('/app-users', (req, res) => {
     const user = res.locals.user;
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
-    const filter = ['google', 'anonymous', 'active'].includes(req.query.filter) ? req.query.filter : 'all';
+    const filter = ['verified', 'anonymous', 'active'].includes(req.query.filter) ? req.query.filter : 'all';
+    const emailOf = (u) => u.email || u.google?.email;
     const all = listAppUsers();
     let rows = all;
-    if (filter === 'google') rows = rows.filter((u) => u.google);
-    if (filter === 'anonymous') rows = rows.filter((u) => !u.google);
+    if (filter === 'verified') rows = rows.filter((u) => emailOf(u));
+    if (filter === 'anonymous') rows = rows.filter((u) => !emailOf(u));
     if (filter === 'active') rows = rows.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY);
-    if (q) rows = rows.filter((u) => [u.name, u.google?.name, can(user, 'responder') ? u.google?.email : ''].some((v) => v && v.toLowerCase().includes(q)));
+    if (q) rows = rows.filter((u) => [u.name, u.google?.name, can(user, 'responder') ? emailOf(u) : ''].some((v) => v && v.toLowerCase().includes(q)));
     const sosCount = {};
     for (const i of db.all('incidents')) if (i.userId) sosCount[i.userId] = (sosCount[i.userId] || 0) + 1;
     const byPlatform = all.reduce((m, u) => ((m[u.platform || 'unknown'] = (m[u.platform || 'unknown'] || 0) + 1), m), {});
@@ -528,21 +529,21 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
           .map(([k, n]) => `<div class="stat"><span class="muted">${esc(PLATFORM_LABELS[k] || k)}</span><b>${n}</b></div>`)
           .join('')}
       </div>
-      <form class="filters" method="get">${f('all', 'All')}${f('active', 'Active 7 days')}${f('google', 'Google')}${f('anonymous', 'Not signed in')}
+      <form class="filters" method="get">${f('all', 'All')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}
         <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name${can(user, 'responder') ? ' or email' : ''}">
         <span class="muted">${rows.length} shown${rows.length > 500 ? ' (latest 500)' : ''}</span></form>
-      ${rows.length ? `<table><thead><tr><th>User</th><th>Google account</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
+      ${rows.length ? `<table><thead><tr><th>User</th><th>Verified email</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
       ${rows
         .slice(0, 500)
         .map(
           (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || 'Unnamed')}</b></td>
-          <td>${u.google ? esc(can(user, 'responder') ? u.google.email : maskEmail(u.google.email)) : '<span class="muted">—</span>'}</td>
+          <td>${emailOf(u) ? esc(can(user, 'responder') ? emailOf(u) : maskEmail(emailOf(u))) : '<span class="muted">—</span>'}</td>
           <td>${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}</td><td>${esc(time(u.createdAt))}</td>
           <td>${u.lastSeenAt ? ago(u.lastSeenAt) : '—'}</td><td>${u.contactsCount ?? '—'}</td>
           <td>${sosCount[u.id] ? `<span class="badge b-red">${sosCount[u.id]}</span>` : '0'}</td></tr>`,
         )
         .join('')}</tbody></table>` : '<p class="muted">No users match.</p>'}
-      <p class="muted">A user is counted when the app is opened after setup. Signing in with Google on a new phone merges it into the same user.</p>`,
+      <p class="muted">A user is counted when the app is opened after setup. Verifying the same email on a new phone merges it into the same user.</p>`,
     });
   });
 
@@ -560,13 +561,13 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
       body: `<p><a href="/admin/app-users">← App users</a></p>
       <h1>${esc(u.name || u.google?.name || 'Unnamed user')}</h1>
       <div class="two"><div class="card">
-        <p><b>Google:</b> ${u.google ? esc(full ? u.google.email : maskEmail(u.google.email)) : '<span class="muted">Not signed in</span>'}<br>
+        <p><b>Email:</b> ${u.email || u.google ? `${esc(full ? u.email || u.google.email : maskEmail(u.email || u.google.email))} <span class="badge b-green">verified${u.google ? ' · Google' : ''}</span>` : '<span class="muted">Not verified</span>'}<br>
         <b>Platform:</b> ${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}${u.appVersion ? ` · v${esc(u.appVersion)}` : ''}<br>
         <b>Joined:</b> ${esc(time(u.createdAt))}<br><b>Last active:</b> ${u.lastSeenAt ? `${esc(time(u.lastSeenAt))} (${ago(u.lastSeenAt)})` : '—'}<br>
         <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}</p>
         ${u.backup ? `<p class="muted">Contacts backed up ${esc(time(u.backup.at))}.</p>` : ''}
       </div><div class="card">
-        ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2><ul>${u.backup.contacts.map((c) => `<li>${esc(c.name)}${c.relation ? ` (${esc(c.relation)})` : ''} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></li>`).join('')}</ul>` : '<p class="muted">Contact details are only kept for users who sign in with Google' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
+        ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2><ul>${u.backup.contacts.map((c) => `<li>${esc(c.name)}${c.relation ? ` (${esc(c.relation)})` : ''} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></li>`).join('')}</ul>` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
       </div></div>
       <h2>SOS incidents (${incidents.length})</h2>
       ${incidents.length ? `<ul>${incidents.map((i) => `<li><a href="/admin/incidents/${esc(i.id)}">${esc(time(i.createdAt))}</a> ${incidentBadge(i)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}

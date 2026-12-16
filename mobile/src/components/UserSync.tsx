@@ -7,7 +7,7 @@ import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 /**
  * Background sync, no UI:
  * - registers this install with the server once per launch (so admins can count users);
- * - for Google-signed-in users, backs up name + SOS contacts whenever they change.
+ * - for users with a verified email, backs up name + SOS contacts whenever they change.
  */
 export function UserSync() {
   const app = useApp();
@@ -28,7 +28,7 @@ export function UserSync() {
       contactsCount: contacts.length,
       appVersion: Constants.expoConfig?.version,
     })
-      .then((r) => app.setAccount({ userId: r.userId, token: r.token, google: r.user.google }))
+      .then((r) => app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google }))
       .catch(() => {
         registered.current = false; // offline: try again on the next change
       });
@@ -39,7 +39,7 @@ export function UserSync() {
   // never overwrite a good backup with an empty contact list.
   const backupKey = JSON.stringify([profile.name, contacts]);
   useEffect(() => {
-    if (!account.google || !account.token || !profile.onboarded || contacts.length < MIN_CONTACTS) return;
+    if (!account.email || !account.token || !profile.onboarded || contacts.length < MIN_CONTACTS) return;
     const t = setTimeout(() => {
       saveBackup(account.token!, { name: profile.name, contacts })
         .then((r) => app.setAccount({ backupAt: r.at }))
@@ -47,7 +47,7 @@ export function UserSync() {
     }, 2000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [backupKey, account.google?.email, account.token, profile.onboarded]);
+  }, [backupKey, account.email, account.token, profile.onboarded]);
 
   return null;
 }

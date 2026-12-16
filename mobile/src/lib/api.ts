@@ -100,15 +100,22 @@ export async function submitReport(r: Report, name: string) {
 }
 
 // ---------- app users & Google sign-in ----------
-type UserResponse = { userId: string; token: string; user: { id: string; google?: GoogleProfile } };
+type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile } };
+export type SignInResult = UserResponse & { backup: Backup | null };
 
 export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);
 
 export const registerUser = (body: { installId: string; name: string; platform: string; contactsCount: number; appVersion?: string }) =>
   request<UserResponse>('/api/users/register', json(body), 10000);
 
+export const startEmailSignIn = (email: string, installId: string) =>
+  request<{ ok: true; resendIn: number; expiresIn: number }>('/api/auth/email/start', json({ email, installId }), 20000);
+
+export const verifyEmailCode = (email: string, code: string, installId: string) =>
+  request<SignInResult>('/api/auth/email/verify', json({ email, code, installId }), 15000);
+
 export const signInWithGoogle = (credential: string, installId: string) =>
-  request<UserResponse & { backup: Backup | null }>('/api/auth/google', json({ credential, installId }), 15000);
+  request<SignInResult>('/api/auth/google', json({ credential, installId }), 15000);
 
 export const signOutGoogle = (installId: string, token?: string) =>
   request<UserResponse>('/api/auth/signout', { ...json({ installId }), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });

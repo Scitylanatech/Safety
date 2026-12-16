@@ -1,9 +1,11 @@
-// App users: anonymous registration per install (for counting), optional Google sign-in,
+// App users: anonymous registration per install (for counting), optional sign-in by emailed
+// code (or Google),
 // and a backup of name + SOS contacts for signed-in users. The code word is never stored.
 import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
 import { googleClientIds, verifyGoogleIdToken } from './google.js';
+import { codeEmail, sendEmail } from './mail.js';
 
 const isInstallId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 const clean = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
@@ -39,11 +41,50 @@ export const knownUserId = (id) => (typeof id === 'string' && db.get('users', id
 
 const findByInstall = (installId) => db.all('users').find((u) => !u.mergedInto && u.installIds?.includes(installId));
 const findByGoogle = (sub) => db.all('users').find((u) => !u.mergedInto && u.google?.sub === sub);
+// Either sign-in method proves the person owns the address, so both land in the same account.
+const findByEmail = (email) => db.all('users').find((u) => !u.mergedInto && (u.email === email || u.google?.email === email));
+const isSignedIn = (u) => !!(u.email || u.google);
+const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
 const publicUser = (u) => ({
   id: u.id,
+  email: u.email || u.google?.email,
   google: u.google ? { email: u.google.email, name: u.google.name, picture: u.google.picture } : undefined,
 });
+
+/**
+ * Attach this install to a signed-in account. If the person already has an account (e.g. a new
+ * phone), fold this install into it; otherwise mark the install's own user as signed in.
+ */
+async function linkInstall(installId, existing, apply) {
+  const current = findByInstall(installId);
+  if (existing && current && current.id !== existing.id) {
+    await db.update('users', current.id, (u) => {
+      u.installIds = u.installIds.filter((i) => i !== installId);
+      if (!u.installIds.length) u.mergedInto = existing.id;
+    });
+  }
+  const target = existing || current;
+  if (target) {
+    return db.update('users', target.id, (u) => {
+      u.installIds = [...new Set([...(u.installIds || []), installId])];
+      u.lastSeenAt = Date.now();
+      apply(u);
+    });
+  }
+  const id = newId();
+  const fresh = { id, createdAt: Date.now(), lastSeenAt: Date.now(), installIds: [installId] };
+  apply(fresh);
+  return db.put('users', id, fresh);
+}
+
+// ---------- email codes ----------
+const CODE_TTL = 10 * 60_000;
+const RESEND_AFTER = 60_000;
+const MAX_ATTEMPTS = 5;
+const MAX_SENDS_PER_HOUR = 5;
+const codeKey = async (email) => (await sign(`email:${email}`)).slice(0, 32);
+const codeHash = (email, code) => sign(`code:${email}:${code}`);
 
 export function usersRouter(rateLimit) {
   const r = express.Router();
@@ -83,34 +124,83 @@ export function usersRouter(rateLimit) {
     }
     const google = { sub: claims.sub, email: String(claims.email).toLowerCase(), name: clean(claims.name, 80), picture: clean(claims.picture, 500) };
 
-    const current = findByInstall(installId);
-    let user = findByGoogle(google.sub);
-    if (user && current && current.id !== user.id) {
-      // Same person on a new phone (or after reinstalling): fold this install into their account.
-      await db.update('users', current.id, (u) => {
-        u.installIds = u.installIds.filter((i) => i !== installId);
-        if (!u.installIds.length) u.mergedInto = user.id;
-      });
-      user = await db.update('users', user.id, (u) => {
-        u.installIds = [...new Set([...(u.installIds || []), installId])];
-        u.google = google;
-        u.lastSeenAt = Date.now();
-      });
-    } else if (user) {
-      user = await db.update('users', user.id, (u) => {
-        u.installIds = [...new Set([...(u.installIds || []), installId])];
-        u.google = google;
-        u.lastSeenAt = Date.now();
-      });
-    } else if (current) {
-      user = await db.update('users', current.id, (u) => {
-        u.google = google;
-        u.googleLinkedAt = Date.now();
-      });
-    } else {
-      const id = newId();
-      user = await db.put('users', id, { id, createdAt: Date.now(), lastSeenAt: Date.now(), installIds: [installId], google, googleLinkedAt: Date.now() });
+    const user = await linkInstall(installId, findByGoogle(google.sub) || findByEmail(google.email), (u) => {
+      u.google = google;
+      u.googleLinkedAt ??= Date.now();
+    });
+    res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: user.backup || null });
+  });
+
+  // Step 1 of email sign-in: email a 6-digit code. The reply never says whether an account exists.
+  r.post('/auth/email/start', rateLimit(10, 60 * 60_000), async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const { installId } = req.body || {};
+    if (!isEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+    if (!isInstallId(installId)) return res.status(400).json({ error: 'installId required' });
+
+    const key = await codeKey(email);
+    const prev = db.get('emailCodes', key);
+    const sends = (prev?.sends || []).filter((t) => Date.now() - t < 60 * 60_000);
+    const wait = prev ? prev.sentAt + RESEND_AFTER - Date.now() : 0;
+    if (wait > 0) return res.status(429).json({ error: 'Please wait before requesting another code.', resendIn: Math.ceil(wait / 1000) });
+    if (sends.length >= MAX_SENDS_PER_HOUR) return res.status(429).json({ error: 'Too many codes requested. Try again in an hour.' });
+
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    try {
+      await sendEmail({ to: email, ...codeEmail(code) });
+    } catch (e) {
+      console.error('[email] send failed:', e.message);
+      return res.status(502).json({ error: "We couldn't send the email. Try again shortly." });
     }
+    await db.put('emailCodes', key, {
+      id: key,
+      hash: await codeHash(email, code),
+      installId, // the code only works on the device that asked for it
+      createdAt: Date.now(),
+      sentAt: Date.now(),
+      expiresAt: Date.now() + CODE_TTL,
+      attempts: 0,
+      sends: [...sends, Date.now()],
+    });
+    res.json({ ok: true, resendIn: RESEND_AFTER / 1000, expiresIn: CODE_TTL / 1000 });
+  });
+
+  // Step 2: check the code, then sign this install in as that email.
+  r.post('/auth/email/verify', rateLimit(30, 60 * 60_000), async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').replace(/\D/g, '');
+    const { installId } = req.body || {};
+    if (!isEmail(email) || !isInstallId(installId)) return res.status(400).json({ error: 'Invalid request' });
+
+    const key = await codeKey(email);
+    const rec = db.get('emailCodes', key);
+    if (!rec || rec.installId !== installId || Date.now() > rec.expiresAt || !rec.hash) {
+      return res.status(400).json({ error: 'This code has expired. Request a new one.' });
+    }
+    if (rec.attempts >= MAX_ATTEMPTS) {
+      await db.update('emailCodes', key, (c) => void (c.hash = null));
+      return res.status(429).json({ error: 'Too many wrong codes. Request a new one.' });
+    }
+    const expected = Buffer.from(rec.hash);
+    const actual = Buffer.from(await codeHash(email, code));
+    if (code.length !== 6 || actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+      const updated = await db.update('emailCodes', key, (c) => {
+        c.attempts += 1;
+        if (c.attempts >= MAX_ATTEMPTS) c.hash = null; // burn it
+      });
+      const left = MAX_ATTEMPTS - updated.attempts;
+      return res.status(400).json({ error: left > 0 ? `Wrong code. ${left} ${left === 1 ? 'try' : 'tries'} left.` : 'Too many wrong codes. Request a new one.', attemptsLeft: left });
+    }
+
+    // Single use: burn the code but keep the send history for the hourly limit.
+    await db.update('emailCodes', key, (c) => {
+      c.hash = null;
+      c.expiresAt = 0;
+    });
+    const user = await linkInstall(installId, findByEmail(email), (u) => {
+      u.email = email;
+      u.emailVerifiedAt ??= Date.now();
+    });
     res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: user.backup || null });
   });
 
@@ -118,7 +208,7 @@ export function usersRouter(rateLimit) {
   r.put('/users/backup', rateLimit(120, 60 * 60_000), async (req, res) => {
     const user = await userFromToken(req);
     if (!user) return res.status(401).json({ error: 'Not signed in' });
-    if (!user.google) return res.status(403).json({ error: 'Sign in with Google to back up' });
+    if (!isSignedIn(user)) return res.status(403).json({ error: 'Verify your email to back up' });
     const contacts = (Array.isArray(req.body?.contacts) ? req.body.contacts : [])
       .slice(0, 5)
       .map((c) => ({ name: clean(c?.name, 60), phone: clean(c?.phone, 20), relation: clean(c?.relation, 40) || undefined }))

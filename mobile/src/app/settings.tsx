@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
+import { EmailSignIn } from '@/components/EmailSignIn';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
-import { API_URL, signInWithGoogle, signOutGoogle } from '@/lib/api';
+import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 
@@ -17,13 +18,15 @@ export default function Settings() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState<string>();
 
+  // Already set up on this phone, so keep local contacts; they get backed up automatically.
+  const onSignedIn = (r: SignInResult) =>
+    app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google });
+
   const onGoogle = async (credential: string) => {
     setAuthBusy(true);
     setAuthMsg(undefined);
     try {
-      const r = await signInWithGoogle(credential, account.installId);
-      // Already set up on this phone, so keep local contacts; they get backed up automatically.
-      app.setAccount({ userId: r.userId, token: r.token, google: r.user.google });
+      onSignedIn(await signInWithGoogle(credential, account.installId));
     } catch (e) {
       setAuthMsg(e instanceof Error ? e.message : 'Sign-in failed');
     } finally {
@@ -36,7 +39,7 @@ export default function Settings() {
     try {
       const r = await signOutGoogle(account.installId, account.token);
       googleSignOutLocal();
-      app.setAccount({ userId: r.userId, token: r.token, google: undefined, backupAt: undefined });
+      app.setAccount({ userId: r.userId, token: r.token, email: undefined, google: undefined, backupAt: undefined });
     } catch {
       setAuthMsg('Could not sign out. Check your connection and try again.');
     } finally {
@@ -71,9 +74,9 @@ export default function Settings() {
 
       <Card>
         <H2>Account</H2>
-        {account.google ? (
+        {account.email ? (
           <>
-            <P>Signed in as {account.google.email}</P>
+            <P>✓ Verified: {account.email}</P>
             <P muted>
               Your name and SOS contacts are backed up{account.backupAt ? ` (last ${formatTime(account.backupAt)})` : ''}, so you
               can restore them on a new phone. Your code word is never uploaded.
@@ -82,7 +85,8 @@ export default function Settings() {
           </>
         ) : (
           <>
-            <P muted>Optional. Sign in with Google to back up your SOS contacts and restore them on a new phone.</P>
+            <P muted>Optional. Verify your email to back up your SOS contacts and restore them on a new phone.</P>
+            <EmailSignIn onSignedIn={onSignedIn} />
             {authBusy ? <P muted>Signing in…</P> : <GoogleSignInButton onCredential={onGoogle} />}
           </>
         )}

@@ -14,7 +14,7 @@ One codebase runs as a **web app** (shareable link, installable to the home scre
 | **Crime report** | Category, description, photos, audio, automatic location and timestamp, optional anonymity. Saved offline and resendable if there is no network. |
 | **Discreet mode** | Black out the screen during an SOS while it keeps recording. Triple-tap to return. |
 | **Cancel protection** | Stopping an SOS requires your code word, so an attacker can't just tap "cancel". |
-| **Google sign-in (optional)** | App users can sign in with Google to back up their name and SOS contacts and restore them on a new phone. The code word is never uploaded. Nobody has to sign in to use SOS. |
+| **Email verification (optional)** | Users verify their email with a 6-digit code sent to their inbox. Their name and SOS contacts are then backed up and restored on a new phone. The code word is never uploaded. Nobody has to sign in to use SOS. (Sign in with Google is also supported once configured.) |
 | **Offline fallback** | If the server can't be reached, the phone's SMS app opens with the alert pre-filled. |
 
 ## Admin dashboard
@@ -26,7 +26,7 @@ Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 - **Crime reports:** photos and audio, status workflow (New → Reviewing → Sent to police → Closed), notes, CSV export
 - **Rides:** the vehicle and driver photos users took, linked to any SOS
 - **Hotspot map:** where SOS alerts and reports cluster (7/30/90/365 days)
-- **App users:** total, active in the last 7 days, new today, signed in with Google, by platform; each user's SOS alerts, rides and reports (anonymous reports are never linked)
+- **App users:** total, active in the last 7 days, new today, verified email, by platform; each user's SOS alerts, rides and reports (anonymous reports are never linked)
 - **Admins and Activity log:** individual accounts with roles, and a record of who did what
 
 ### Accounts and roles
@@ -42,7 +42,22 @@ Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 - **Changing access:** changing someone's role, disabling them or resetting their password logs them out immediately. You can't change your own access, and the last active Admin can't be removed.
 - **Passwords:** stored as scrypt hashes. Sessions last 12 hours; 5 failed logins lock an IP or email for 15 minutes.
 
-## Turning on "Sign in with Google"
+## Sending verification emails
+
+Codes are 6 digits and expire after 10 minutes. Each is single-use, works only on the device that asked for it, and is burned after 5 wrong tries. A code can be resent after 60 seconds, with at most 5 per email per hour. Codes are stored only as hashes.
+
+Choose a provider with `EMAIL_PROVIDER` and set `EMAIL_FROM` (the sender address):
+
+| Provider | Settings | Notes |
+|---|---|---|
+| `console` (default) | — | Codes are only printed in the server log (Render → Logs). For testing. |
+| `brevo` | `BREVO_API_KEY` | Free for 300 emails/day. Verify your sender domain in Brevo. |
+| `resend` | `RESEND_API_KEY` | Free for 3,000 emails/month. Verify your domain in Resend. |
+| `smtp` | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Any mailbox, e.g. GoDaddy email (`smtpout.secureserver.net`, port 465). |
+
+For good delivery (not spam), add the SPF/DKIM DNS records your provider gives you in GoDaddy → DNS.
+
+## Turning on "Sign in with Google" (optional)
 
 1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project (e.g. *SafeNg*).
 2. Open **Google Auth Platform**. Under **Branding**, set the app name *SafeNg* and a support email. Under **Audience**, choose **External**, then **Publish app**. The basic email/profile sign-in needs no Google review.
