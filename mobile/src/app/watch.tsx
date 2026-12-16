@@ -1,3 +1,4 @@
+import { VoiceStatus } from '@/components/VoiceStatus';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -207,6 +208,7 @@ function ActiveWatch({ watch }: { watch: Watch }) {
           {t('watch.started', { time: formatTime(watch.createdAt) })}
           {watch.listening ? t('watch.listeningSuffix') : ''}
         </P>
+        {watch.listening ? <VoiceStatus /> : null}
       </Card>
 
       {watch.deadline ? (

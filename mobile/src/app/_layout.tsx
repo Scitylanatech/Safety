@@ -1,13 +1,14 @@
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
-import { useCodeWordListener } from '@/hooks/useCodeWordListener';
+import { setGuardState, speechLocale, useCodeWordListener } from '@/hooks/useCodeWordListener';
 import { AppStoreProvider, useApp } from '@/state/AppStore';
-import { useT } from '@/i18n';
+import { SPEECH_LOCALES, useLang, useT } from '@/i18n';
 import { colors } from '@/theme';
 
 /** While a ride or safety watch is active (and the user opted in), listen for the code word anywhere in the app. */
@@ -17,8 +18,20 @@ function CodeWordGuard() {
   const rideListening = !!ride && !ride.endedAt && ride.listening;
   const watchListening = !!watch && !watch.endedAt && watch.listening;
   const sosActive = !!incident && !incident.resolvedAt;
-  const enabled = (rideListening || watchListening) && !sosActive && pathname !== '/sos' && pathname !== '/ride/new';
-  useCodeWordListener(enabled, profile.codeWord, () => router.push({ pathname: '/sos', params: { trigger: 'voice' } }));
+  // Not on the voice test screen either: it runs its own listener, and two at once would fight over the mic.
+  const enabled = (rideListening || watchListening) && !sosActive && pathname !== '/sos' && pathname !== '/ride/new' && pathname !== '/voice';
+  const lang = useLang();
+  const [retryKey, setRetryKey] = useState(0);
+  const status = useCodeWordListener({
+    enabled,
+    codeWord: profile.codeWord,
+    repeats: profile.codeRepeat ?? 1,
+    locale: speechLocale(SPEECH_LOCALES[lang], profile.country),
+    retryKey,
+    onDetected: () => router.push({ pathname: '/sos', params: { trigger: 'voice' } }),
+  });
+  const retry = useCallback(() => setRetryKey((k) => k + 1), []);
+  useEffect(() => setGuardState({ status, retry }), [status, retry]);
   return null;
 }
 
@@ -64,6 +77,7 @@ function Root() {
         <Stack.Screen name="watch" options={{ title: t('nav.watch') }} />
         <Stack.Screen name="report" options={{ title: t('nav.report') }} />
         <Stack.Screen name="settings" options={{ title: t('nav.settings') }} />
+        <Stack.Screen name="voice" options={{ title: t('nav.voice') }} />
         <Stack.Screen
           name="sos"
           options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark } }}

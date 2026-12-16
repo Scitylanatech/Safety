@@ -1,3 +1,4 @@
+import { VoiceStatus } from '@/components/VoiceStatus';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
@@ -111,6 +112,7 @@ export default function RideScreen() {
             value={ride.listening}
             onChange={(v) => app.updateRide({ listening: v })}
           />
+          {ride.listening ? <VoiceStatus /> : null}
           <Button title="I've arrived safely, end ride" variant="success" onPress={() => app.updateRide({ endedAt: Date.now(), listening: false })} />
         </Card>
       ) : null}

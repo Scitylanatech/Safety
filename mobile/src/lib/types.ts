@@ -36,7 +36,10 @@ export type Lang = 'en' | 'fr' | 'sw' | 'zu' | 'af' | 'sn';
 
 export type Profile = {
   name: string;
+  /** Secret code phrase, 1 to 3 words. */
   codeWord: string;
+  /** How many times the phrase must be said to raise an SOS by voice (1 to 3). Unset means once. */
+  codeRepeat?: number;
   onboarded: boolean;
   gender?: Gender;
   /** App language; unset means "follow the phone". */

@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { InstallButton } from '@/components/InstallButton';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { Button } from '@/components/ui';
 import { useT, type Key } from '@/i18n';
 import { colors, radius, space } from '@/theme';
@@ -102,6 +103,13 @@ export default function Welcome() {
             <InstallButton />
           </View>
           <Text style={st.sources}>{t('welcome.sources')}</Text>
+          <Text
+            accessibilityRole="link"
+            onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)}
+            style={{ color: colors.mint, fontSize: 13, fontWeight: '600', textAlign: 'center', marginTop: space(3) }}
+          >
+            {t('welcome.contact', { email: CONTACT_EMAIL })}
+          </Text>
         </Animated.View>
       </ScrollView>
     </SafeAreaView>

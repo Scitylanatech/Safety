@@ -4,7 +4,7 @@ import { ContactsEditor } from '@/components/ContactsEditor';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { signInWithGoogle, type SignInResult } from '@/lib/api';
-import { uid } from '@/lib/util';
+import { codeWordValid, uid } from '@/lib/util';
 import { Banner, Button, Card, Field, H1, H2, P, Screen } from '@/components/ui';
 import { GenderPicker } from '@/components/GenderPicker';
 import type { Gender } from '@/lib/types';
@@ -38,7 +38,7 @@ export default function Onboarding() {
       .then(onSignedIn)
       .catch((e) => setRestoreMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Sign-in failed' }));
 
-  const codeOk = codeWord.trim().replace(/\s+/g, '').length >= 3;
+  const codeOk = codeWordValid(codeWord);
   const valid = name.trim().length > 0 && contacts.length >= MIN_CONTACTS && codeOk;
 
   const finish = async () => {
@@ -79,20 +79,20 @@ export default function Onboarding() {
       </Card>
 
       <Card>
-        <H2>3. Secret code word</H2>
+        <H2>3. Secret code phrase</H2>
         <P muted>
           During a ride or safety watch, saying this word out loud raises an SOS without touching your phone. Choose something you would
           not say by accident, but can say naturally, e.g. "pineapple" or "uncle Tunde".
         </P>
         <Field
-          label="Code word"
+          label="Code word or phrase"
           value={codeWord}
           onChangeText={setCodeWord}
-          placeholder="At least 3 letters"
+          placeholder="e.g. pineapple, or uncle Tunde"
           autoCapitalize="none"
           autoCorrect={false}
-          error={touched && !codeOk ? 'Use at least 3 letters' : undefined}
-          hint="You will also need it to cancel an SOS."
+          error={touched && !codeOk ? 'Use 1 to 3 words, at least 3 letters' : undefined}
+          hint="Up to 3 words. You will also need it to cancel an SOS. Test it any time in Settings → Voice alert."
         />
       </Card>
 

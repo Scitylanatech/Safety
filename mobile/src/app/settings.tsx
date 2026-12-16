@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { GenderPicker } from '@/components/GenderPicker';
@@ -10,14 +10,14 @@ import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignI
 import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
+import { colors, space } from '@/theme';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 export default function Settings() {
   const app = useApp();
   const [name, setName] = useState(app.profile.name);
   const [gender, setGender] = useState(app.profile.gender);
-  const [codeWord, setCodeWord] = useState(app.profile.codeWord);
   const [saved, setSaved] = useState(false);
-  const codeOk = codeWord.trim().replace(/\s+/g, '').length >= 3;
   const { account } = app;
   const [authBusy, setAuthBusy] = useState(false);
   const [authMsg, setAuthMsg] = useState<string>();
@@ -56,23 +56,25 @@ export default function Settings() {
       <Card>
         <Field label="Your name" value={name} onChangeText={(t) => (setName(t), setSaved(false))} />
         <GenderPicker value={gender} onChange={(g) => (setGender(g), setSaved(false))} />
-        <Field
-          label="Secret code word"
-          value={codeWord}
-          onChangeText={(t) => (setCodeWord(t), setSaved(false))}
-          autoCapitalize="none"
-          autoCorrect={false}
-          error={!codeOk ? 'Use at least 3 letters' : undefined}
-          hint="Say it during a ride or safety watch to raise an SOS. Type it to cancel one or to check in."
-        />
         <Button
           title={saved ? 'Saved ✓' : 'Save'}
-          disabled={!codeOk || !name.trim()}
+          disabled={!name.trim()}
           onPress={() => {
-            app.setProfile({ name: name.trim(), gender, codeWord: codeWord.trim() });
+            app.setProfile({ name: name.trim(), gender });
             setSaved(true);
           }}
         />
+      </Card>
+
+      <Card onPress={() => router.push('/voice')} style={{ gap: space(1) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <H2>Voice alert</H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>Set up & test ›</Text>
+        </View>
+        <P muted>
+          Code phrase "{app.profile.codeWord}", said {(app.profile.codeRepeat ?? 1) === 1 ? 'once' : `${app.profile.codeRepeat} times`}. Say it during a ride or
+          safety watch to raise an SOS. Type it to cancel one or to check in.
+        </P>
       </Card>
 
       <Button title="Manage SOS contacts" variant="secondary" onPress={() => router.push('/contacts')} />
@@ -116,6 +118,13 @@ export default function Settings() {
           missed check-in, the SafeNg team can see your contacts' names and numbers and may call or WhatsApp them.
         </P>
         <P muted>Server: {API_URL || 'this website'}</P>
+      </Card>
+      <Card style={{ gap: space(1) }}>
+        <H2>Contact us</H2>
+        <P muted>Questions, feedback or a problem with SafeNg? Email us.</P>
+        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)}>
+          <Text style={{ color: colors.mint, fontWeight: '700', fontSize: 16 }}>{CONTACT_EMAIL}</Text>
+        </Pressable>
       </Card>
     </Screen>
   );

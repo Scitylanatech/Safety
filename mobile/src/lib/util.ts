@@ -34,10 +34,60 @@ export function formatDuration(ms: number) {
 export const normalizeWords = (s: string) =>
   ` ${s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
 
-/** True when the transcript contains the code word/phrase as whole words. */
+/** True when the transcript contains the code word/phrase as whole words. Used for TYPED code words (cancel, check in). */
 export function containsCodeWord(transcript: string, codeWord: string) {
   const word = normalizeWords(codeWord);
   return word.trim().length >= 3 && normalizeWords(transcript).includes(word);
+}
+
+export const MAX_CODE_WORDS = 3;
+export const codeWordCount = (codeWord: string) => normalizeWords(codeWord).trim().split(' ').filter(Boolean).length;
+/** 1 to 3 words with at least 3 letters in all. */
+export const codeWordValid = (codeWord: string) =>
+  normalizeWords(codeWord).replace(/\s/g, '').length >= 3 && codeWordCount(codeWord) <= MAX_CODE_WORDS;
+
+function editDistance(a: string, b: string) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cur = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+  }
+  return row[b.length];
+}
+
+/**
+ * How many times a SPOKEN transcript contains the code phrase. Speech recognisers split and misspell words
+ * ("pine apple", "uncle tunday"), so words are compared with spaces removed and a small spelling tolerance
+ * that grows with the phrase's length (none for 4 letters or fewer).
+ */
+export function countCodeWord(transcript: string, codeWord: string) {
+  const target = normalizeWords(codeWord).replace(/\s/g, '');
+  if (target.length < 3) return 0;
+  const tol = target.length <= 4 ? 0 : target.length <= 7 ? 1 : 2;
+  const words = normalizeWords(transcript).trim().split(' ').filter(Boolean);
+  const maxSpan = codeWordCount(codeWord) + 2;
+  let count = 0;
+  for (let i = 0; i < words.length; ) {
+    let best = -1;
+    let bestDist = tol + 1;
+    let joined = '';
+    for (let n = 1; n <= maxSpan && i + n <= words.length; n++) {
+      joined += words[i + n - 1];
+      if (joined.length > target.length + tol) break;
+      const d = editDistance(joined, target);
+      if (d < bestDist) (bestDist = d), (best = n);
+    }
+    if (best > 0) {
+      count++;
+      i += best;
+    } else i++;
+  }
+  return count;
 }
 
 export function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
