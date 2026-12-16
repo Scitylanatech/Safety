@@ -27,6 +27,9 @@ png(canvas(1024, mono, 600), 1024, `${A}/android-icon-monochrome.png`);
 png(canvas(1024, dark, 1024), 1024, `${A}/splash-icon.png`);
 png(canvas(96, B('mark-small.svg'), 96), 48, `${A}/favicon.png`);
 png(canvas(96, dark, 80), 96, `${A}/mark.png`); // in-app header
+png(canvas(96, dark, 96), 360, `${A}/mark-large.png`); // landing page animation
+// white "safeng" wordmark for the landing page
+png(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120" viewBox="0 0 400 120"><text x="200" y="88" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="104" letter-spacing="-3" fill="#FFFFFF">safeng</text></svg>`, 800, `${A}/wordmark.png`);
 png(B('logo.svg'), 560, `${P}/logo.png`);       // email header (shown at 280px)
 png(B('logo-dark.svg'), 560, `${P}/logo-dark.png`);
 png(canvas(96, B('mark-small.svg'), 96), 64, `${P}/favicon.png`);

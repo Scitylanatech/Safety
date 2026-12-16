@@ -1,3 +1,4 @@
+import { LOCALES, getLang } from '@/i18n/locale';
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -17,7 +18,12 @@ export function normalizePhone(input: string): string | null {
 }
 
 export function formatTime(t: number) {
-  return new Date(t).toLocaleString('en-NG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const opts = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
+  try {
+    return new Date(t).toLocaleString(LOCALES[getLang()], opts);
+  } catch {
+    return new Date(t).toLocaleString('en-GB', opts);
+  }
 }
 
 export function formatDuration(ms: number) {

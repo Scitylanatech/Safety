@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
 import { Linking, Text, View } from 'react-native';
 import { HoldToSos } from '@/components/HoldToSos';
+import { ShareCard } from '@/components/ShareCard';
 import { Banner, Button, Card, H2, P, Screen } from '@/components/ui';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 import { situationLabel } from '@/lib/emergency';
@@ -10,7 +11,9 @@ import { colors, space } from '@/theme';
 export default function Home() {
   const { profile, contacts, ride, watch, incident } = useApp();
 
-  if (!profile.onboarded || contacts.length < MIN_CONTACTS || !profile.codeWord) return <Redirect href="/onboarding" />;
+  // New here: the landing page first. Set up but missing something: straight back to setup.
+  if (!profile.onboarded) return <Redirect href="/welcome" />;
+  if (contacts.length < MIN_CONTACTS || !profile.codeWord) return <Redirect href="/onboarding" />;
 
   const rideActive = ride && !ride.endedAt;
   const watchActive = watch && !watch.endedAt;
@@ -70,6 +73,8 @@ export default function Home() {
           <P muted>{contacts.length} SOS contacts</P>
         </Card>
       </View>
+
+      <ShareCard />
 
       <Button title="Call emergency 112" variant="ghost" onPress={() => Linking.openURL('tel:112')} />
       <Button title="Settings" variant="ghost" onPress={() => router.push('/settings')} />

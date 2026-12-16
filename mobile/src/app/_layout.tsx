@@ -52,7 +52,8 @@ function Root() {
         }}
       >
         <Stack.Screen name="index" options={{ title: 'SafeNg', headerTitle: () => <BrandTitle /> }} />
-        <Stack.Screen name="onboarding" options={{ title: 'Set up SafeNg', headerBackVisible: false, gestureEnabled: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ title: 'Set up SafeNg' }} />
         <Stack.Screen name="contacts" options={{ title: 'SOS contacts' }} />
         <Stack.Screen name="ride/index" options={{ title: 'Ride check' }} />
         <Stack.Screen name="ride/new" options={{ headerShown: false, presentation: 'fullScreenModal' }} />

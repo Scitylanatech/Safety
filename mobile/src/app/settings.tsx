@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { GenderPicker } from '@/components/GenderPicker';
+import { ShareCard } from '@/components/ShareCard';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
 import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
@@ -74,6 +75,8 @@ export default function Settings() {
       </Card>
 
       <Button title="Manage SOS contacts" variant="secondary" onPress={() => router.push('/contacts')} />
+
+      <ShareCard />
 
       <Card>
         <H2>Account</H2>

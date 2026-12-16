@@ -32,7 +32,18 @@ export type Ride = {
 
 export type Gender = 'female' | 'male' | 'unspecified';
 
-export type Profile = { name: string; codeWord: string; onboarded: boolean; gender?: Gender };
+export type Lang = 'en' | 'fr' | 'sw' | 'zu' | 'af' | 'sn';
+
+export type Profile = {
+  name: string;
+  codeWord: string;
+  onboarded: boolean;
+  gender?: Gender;
+  /** App language; unset means "follow the phone". */
+  lang?: Lang;
+  /** ISO 3166 country code, e.g. NG. Sets the phone code and emergency numbers. */
+  country?: string;
+};
 
 /** What the person says is happening, picked after the SOS has gone out. */
 export type EmergencyType = 'one_chance' | 'kidnapping' | 'sexual_assault' | 'domestic_violence' | 'robbery' | 'other';
