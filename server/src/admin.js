@@ -178,7 +178,9 @@ export function adminRouter() {
     res.set({
       'Cache-Control': 'no-store',
       'X-Frame-Options': 'DENY',
-      'Referrer-Policy': 'no-referrer',
+      // 'same-origin', not 'no-referrer': with no-referrer, browsers send "Origin: null" on form
+      // posts, which the origin check below would reject. Still sends nothing to other sites.
+      'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
     });
     if (!listAdmins().length) {
