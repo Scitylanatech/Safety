@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ContactsEditor } from '@/components/ContactsEditor';
+import { GoogleSignInButton, googleSignInAvailable } from '@/components/GoogleSignInButton';
+import { signInWithGoogle } from '@/lib/api';
+import { uid } from '@/lib/util';
 import { Banner, Button, Card, Field, H1, H2, P, Screen } from '@/components/ui';
 import { ensureLocationPermission } from '@/lib/location';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
@@ -11,6 +14,25 @@ export default function Onboarding() {
   const [codeWord, setCodeWord] = useState(app.profile.codeWord);
   const [contacts, setContacts] = useState(app.contacts);
   const [touched, setTouched] = useState(false);
+  const [restoreMsg, setRestoreMsg] = useState<{ tone: 'success' | 'danger'; text: string }>();
+
+  // Returning user on a new phone: sign in with Google to bring back name + contacts.
+  const restore = async (credential: string) => {
+    try {
+      const r = await signInWithGoogle(credential, app.account.installId);
+      app.setAccount({ userId: r.userId, token: r.token, google: r.user.google });
+      if (r.backup?.contacts.length) {
+        if (r.backup.name) setName(r.backup.name);
+        setContacts(r.backup.contacts.map((c) => ({ ...c, id: uid() })));
+        setRestoreMsg({ tone: 'success', text: `Welcome back! Restored ${r.backup.contacts.length} contacts. Set your code word to finish.` });
+      } else {
+        if (!name && r.user.google?.name) setName(r.user.google.name);
+        setRestoreMsg({ tone: 'success', text: 'Signed in. Your contacts will be backed up once you finish setup.' });
+      }
+    } catch (e) {
+      setRestoreMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Sign-in failed' });
+    }
+  };
 
   const codeOk = codeWord.trim().replace(/\s+/g, '').length >= 3;
   const valid = name.trim().length > 0 && contacts.length >= MIN_CONTACTS && codeOk;
@@ -28,6 +50,15 @@ export default function Onboarding() {
     <Screen>
       <H1>Stay safe on every ride</H1>
       <P muted>Three quick steps. Your contacts are only messaged when you raise an SOS or share a ride.</P>
+
+      {googleSignInAvailable && !app.account.google ? (
+        <Card>
+          <H2>Used SafeNg before?</H2>
+          <P muted>Optional: sign in with Google to restore your contacts and back them up.</P>
+          <GoogleSignInButton onCredential={restore} />
+        </Card>
+      ) : null}
+      {restoreMsg ? <Banner tone={restoreMsg.tone}>{restoreMsg.text}</Banner> : null}
 
       <Card>
         <H2>1. Your name</H2>

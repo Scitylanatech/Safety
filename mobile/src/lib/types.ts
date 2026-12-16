@@ -60,3 +60,16 @@ export type Report = {
   status: 'sent' | 'pending';
   serverId?: string;
 };
+
+export type GoogleProfile = { email: string; name?: string; picture?: string };
+
+export type Account = {
+  /** Random id for this install, generated once. Lets the server count users without a login. */
+  installId: string;
+  userId?: string;
+  token?: string;
+  google?: GoogleProfile;
+  backupAt?: number;
+};
+
+export type Backup = { name: string; contacts: { name: string; phone: string; relation?: string }[]; at: number };

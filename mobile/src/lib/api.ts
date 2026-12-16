@@ -1,9 +1,15 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
-import type { Contact, GeoPoint, Report, Ride, Station } from './types';
+import type { Backup, Contact, GeoPoint, GoogleProfile, Report, Ride, Station } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:4000')).replace(/\/$/, '');
+
+// The signed-in/registered user, attached to SOS alerts, rides and (non-anonymous) reports.
+let apiUserId: string | undefined;
+export const setApiUser = (id: string | undefined) => {
+  apiUserId = id;
+};
 
 async function request<T>(path: string, init: RequestInit, timeoutMs = 15000): Promise<T> {
   const ctrl = new AbortController();
@@ -36,6 +42,7 @@ export async function uploadRide(ride: Ride, name: string, contacts: Contact[], 
       notes: ride.notes,
       location: ride.startLocation,
       notify,
+      userId: apiUserId,
       contacts: notify ? contacts.map((c) => ({ phone: c.phone })) : [],
       photos: ride.photos.map((p) => ({ label: p.label, takenAt: p.takenAt, location: p.location })),
     }),
@@ -53,7 +60,7 @@ export function startSos(payload: {
 }) {
   return request<{ id: string; url: string; sent: number }>(
     '/api/sos',
-    json({ ...payload, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone })) }),
+    json({ ...payload, userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone })) }),
     10000,
   );
 }
@@ -81,6 +88,7 @@ export async function submitReport(r: Report, name: string) {
       occurredAt: r.occurredAt,
       anonymous: r.anonymous,
       name: r.anonymous ? undefined : name,
+      userId: r.anonymous ? undefined : apiUserId,
     }),
   );
   for (const [i, uri] of r.photos.entries()) await appendMedia(form, 'photos', uri, photoName(i), 'image/jpeg');
@@ -90,3 +98,24 @@ export async function submitReport(r: Report, name: string) {
   }
   return request<{ id: string }>('/api/reports', { method: 'POST', body: form }, 60000);
 }
+
+// ---------- app users & Google sign-in ----------
+type UserResponse = { userId: string; token: string; user: { id: string; google?: GoogleProfile } };
+
+export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);
+
+export const registerUser = (body: { installId: string; name: string; platform: string; contactsCount: number; appVersion?: string }) =>
+  request<UserResponse>('/api/users/register', json(body), 10000);
+
+export const signInWithGoogle = (credential: string, installId: string) =>
+  request<UserResponse & { backup: Backup | null }>('/api/auth/google', json({ credential, installId }), 15000);
+
+export const signOutGoogle = (installId: string, token?: string) =>
+  request<UserResponse>('/api/auth/signout', { ...json({ installId }), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
+
+export const saveBackup = (token: string, body: { name: string; contacts: Contact[] }) =>
+  request<{ ok: true; at: number }>('/api/users/backup', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: body.name, contacts: body.contacts.map(({ name, phone, relation }) => ({ name, phone, relation })) }),
+  });

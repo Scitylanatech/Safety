@@ -25,6 +25,7 @@ import {
   startSession,
   verifyPassword,
 } from './adminAuth.js';
+import { listAppUsers } from './users.js';
 
 export const REPORT_STATUSES = {
   new: 'New',
@@ -62,12 +63,16 @@ const recordFailure = (...keys) => keys.forEach((k) => recentFailures(k).push(Da
 
 /** 08031234567 -> 0803•••4567 for roles that don't need full numbers. */
 const maskPhone = (p) => String(p).replace(/^(\+?\d{4})\d+(\d{4})$/, '$1•••$2');
+/** ada.okafor@gmail.com -> a•••@gmail.com for roles that don't need full addresses. */
+const maskEmail = (e) => String(e).replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
+const PLATFORM_LABELS = { android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' };
 
 // ---------- layout ----------
 const NAV = [
   ['/admin', 'Overview', 'viewer'],
   ['/admin/incidents', 'SOS incidents', 'viewer'],
   ['/admin/reports', 'Crime reports', 'viewer'],
+  ['/admin/app-users', 'App users', 'viewer'],
   ['/admin/rides', 'Rides', 'viewer'],
   ['/admin/map', 'Hotspot map', 'viewer'],
   ['/admin/users', 'Admins', 'admin'],
@@ -255,6 +260,10 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
     const active = incidents.filter((i) => !i.resolved);
     const since = (rows, ms) => rows.filter((x) => Date.now() - x.createdAt < ms).length;
     const fresh = reports.filter((x) => reportStatus(x) === 'new');
+    const users = listAppUsers();
+    const activeUsers = users.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY).length;
+    const newToday = since(users, DAY);
+    const googleUsers = users.filter((u) => u.google).length;
 
     page(res, {
       title: 'Overview',
@@ -267,6 +276,13 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
         <div class="stat ${fresh.length ? 'alert' : ''}"><span class="muted">New reports</span><b>${fresh.length}</b></div>
         <div class="stat"><span class="muted">Reports · 7 days</span><b>${since(reports, 7 * DAY)}</b></div>
         <div class="stat"><span class="muted">Rides · last 24 h</span><b>${since(rides, DAY)}</b></div>
+      </div>
+      <h2>App users</h2>
+      <div class="stats">
+        <a class="stat" href="/admin/app-users" style="color:inherit;text-decoration:none"><span class="muted">Total users</span><b>${users.length}</b></a>
+        <div class="stat"><span class="muted">Active · last 7 days</span><b>${activeUsers}</b></div>
+        <div class="stat"><span class="muted">New · last 24 h</span><b>${newToday}</b></div>
+        <div class="stat"><span class="muted">Signed in with Google</span><b>${googleUsers}</b></div>
       </div>
       <h2>🚨 Active SOS (${active.length})</h2>
       ${active.length ? incidentTable(active) : '<p class="muted">No active SOS right now. This page refreshes every 20 seconds.</p>'}
@@ -484,6 +500,81 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
       await audit(res.locals.user, 'added report note', `report ${req.params.id}`, text);
     }
     res.redirect(`/admin/reports/${encodeURIComponent(req.params.id)}`);
+  });
+
+  // --- app users ---
+  r.get('/app-users', (req, res) => {
+    const user = res.locals.user;
+    const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
+    const filter = ['google', 'anonymous', 'active'].includes(req.query.filter) ? req.query.filter : 'all';
+    const all = listAppUsers();
+    let rows = all;
+    if (filter === 'google') rows = rows.filter((u) => u.google);
+    if (filter === 'anonymous') rows = rows.filter((u) => !u.google);
+    if (filter === 'active') rows = rows.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY);
+    if (q) rows = rows.filter((u) => [u.name, u.google?.name, can(user, 'responder') ? u.google?.email : ''].some((v) => v && v.toLowerCase().includes(q)));
+    const sosCount = {};
+    for (const i of db.all('incidents')) if (i.userId) sosCount[i.userId] = (sosCount[i.userId] || 0) + 1;
+    const byPlatform = all.reduce((m, u) => ((m[u.platform || 'unknown'] = (m[u.platform || 'unknown'] || 0) + 1), m), {});
+    const f = (k, label) => `<a href="?filter=${k}${q ? `&q=${encodeURIComponent(q)}` : ''}" class="${filter === k ? 'on' : ''}">${label}</a>`;
+    page(res, {
+      title: 'App users',
+      active: '/admin/app-users',
+      body: `<h1>App users</h1>
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><span class="muted">Total</span><b>${all.length}</b></div>
+        ${Object.entries(byPlatform)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, n]) => `<div class="stat"><span class="muted">${esc(PLATFORM_LABELS[k] || k)}</span><b>${n}</b></div>`)
+          .join('')}
+      </div>
+      <form class="filters" method="get">${f('all', 'All')}${f('active', 'Active 7 days')}${f('google', 'Google')}${f('anonymous', 'Not signed in')}
+        <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name${can(user, 'responder') ? ' or email' : ''}">
+        <span class="muted">${rows.length} shown${rows.length > 500 ? ' (latest 500)' : ''}</span></form>
+      ${rows.length ? `<table><thead><tr><th>User</th><th>Google account</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
+      ${rows
+        .slice(0, 500)
+        .map(
+          (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || 'Unnamed')}</b></td>
+          <td>${u.google ? esc(can(user, 'responder') ? u.google.email : maskEmail(u.google.email)) : '<span class="muted">—</span>'}</td>
+          <td>${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}</td><td>${esc(time(u.createdAt))}</td>
+          <td>${u.lastSeenAt ? ago(u.lastSeenAt) : '—'}</td><td>${u.contactsCount ?? '—'}</td>
+          <td>${sosCount[u.id] ? `<span class="badge b-red">${sosCount[u.id]}</span>` : '0'}</td></tr>`,
+        )
+        .join('')}</tbody></table>` : '<p class="muted">No users match.</p>'}
+      <p class="muted">A user is counted when the app is opened after setup. Signing in with Google on a new phone merges it into the same user.</p>`,
+    });
+  });
+
+  r.get('/app-users/:id', (req, res) => {
+    const user = res.locals.user;
+    const u = db.get('users', req.params.id);
+    if (!u || u.mergedInto) return res.status(404).send('Not found');
+    const incidents = db.all('incidents').filter((i) => i.userId === u.id);
+    const rides = db.all('rides').filter((x) => x.userId === u.id);
+    const reports = db.all('reports').filter((x) => x.userId === u.id && !x.anonymous);
+    const full = can(user, 'responder');
+    page(res, {
+      title: u.name || 'App user',
+      active: '/admin/app-users',
+      body: `<p><a href="/admin/app-users">← App users</a></p>
+      <h1>${esc(u.name || u.google?.name || 'Unnamed user')}</h1>
+      <div class="two"><div class="card">
+        <p><b>Google:</b> ${u.google ? esc(full ? u.google.email : maskEmail(u.google.email)) : '<span class="muted">Not signed in</span>'}<br>
+        <b>Platform:</b> ${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}${u.appVersion ? ` · v${esc(u.appVersion)}` : ''}<br>
+        <b>Joined:</b> ${esc(time(u.createdAt))}<br><b>Last active:</b> ${u.lastSeenAt ? `${esc(time(u.lastSeenAt))} (${ago(u.lastSeenAt)})` : '—'}<br>
+        <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}</p>
+        ${u.backup ? `<p class="muted">Contacts backed up ${esc(time(u.backup.at))}.</p>` : ''}
+      </div><div class="card">
+        ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2><ul>${u.backup.contacts.map((c) => `<li>${esc(c.name)}${c.relation ? ` (${esc(c.relation)})` : ''} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></li>`).join('')}</ul>` : '<p class="muted">Contact details are only kept for users who sign in with Google' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
+      </div></div>
+      <h2>SOS incidents (${incidents.length})</h2>
+      ${incidents.length ? `<ul>${incidents.map((i) => `<li><a href="/admin/incidents/${esc(i.id)}">${esc(time(i.createdAt))}</a> ${incidentBadge(i)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
+      <h2>Rides (${rides.length})</h2>
+      ${rides.length ? `<ul>${rides.map((x) => `<li><a href="/admin/rides/${esc(x.id)}">${esc(time(x.createdAt))}</a>${x.plate ? ` · ${esc(x.plate)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
+      <h2>Crime reports (${reports.length})</h2>
+      ${reports.length ? `<ul>${reports.map((x) => `<li><a href="/admin/reports/${esc(x.id)}">${esc(time(x.createdAt))}</a> · ${esc(x.category)} ${statusBadge(reportStatus(x))}</li>`).join('')}</ul>` : '<p class="muted">None (anonymous reports are never linked).</p>'}`,
+    });
   });
 
   // --- rides ---

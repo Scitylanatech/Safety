@@ -2,6 +2,7 @@ import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { UserSync } from '@/components/UserSync';
 import { useCodeWordListener } from '@/hooks/useCodeWordListener';
 import { AppStoreProvider, useApp } from '@/state/AppStore';
 import { colors } from '@/theme';
@@ -27,6 +28,7 @@ function Root() {
   return (
     <>
       <CodeWordGuard />
+      <UserSync />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },

@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
-import { API_URL } from '@/lib/api';
+import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
+import { API_URL, signInWithGoogle, signOutGoogle } from '@/lib/api';
+import { formatTime } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 
 export default function Settings() {
@@ -11,6 +13,36 @@ export default function Settings() {
   const [codeWord, setCodeWord] = useState(app.profile.codeWord);
   const [saved, setSaved] = useState(false);
   const codeOk = codeWord.trim().replace(/\s+/g, '').length >= 3;
+  const { account } = app;
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authMsg, setAuthMsg] = useState<string>();
+
+  const onGoogle = async (credential: string) => {
+    setAuthBusy(true);
+    setAuthMsg(undefined);
+    try {
+      const r = await signInWithGoogle(credential, account.installId);
+      // Already set up on this phone, so keep local contacts; they get backed up automatically.
+      app.setAccount({ userId: r.userId, token: r.token, google: r.user.google });
+    } catch (e) {
+      setAuthMsg(e instanceof Error ? e.message : 'Sign-in failed');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const onSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      const r = await signOutGoogle(account.installId, account.token);
+      googleSignOutLocal();
+      app.setAccount({ userId: r.userId, token: r.token, google: undefined, backupAt: undefined });
+    } catch {
+      setAuthMsg('Could not sign out. Check your connection and try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
 
   return (
     <Screen>
@@ -36,6 +68,26 @@ export default function Settings() {
       </Card>
 
       <Button title="Manage SOS contacts" variant="secondary" onPress={() => router.push('/contacts')} />
+
+      <Card>
+        <H2>Account</H2>
+        {account.google ? (
+          <>
+            <P>Signed in as {account.google.email}</P>
+            <P muted>
+              Your name and SOS contacts are backed up{account.backupAt ? ` (last ${formatTime(account.backupAt)})` : ''}, so you
+              can restore them on a new phone. Your code word is never uploaded.
+            </P>
+            <Button title="Sign out" variant="ghost" onPress={onSignOut} loading={authBusy} />
+          </>
+        ) : (
+          <>
+            <P muted>Optional. Sign in with Google to back up your SOS contacts and restore them on a new phone.</P>
+            {authBusy ? <P muted>Signing in…</P> : <GoogleSignInButton onCredential={onGoogle} />}
+          </>
+        )}
+        {authMsg ? <Banner tone="danger">{authMsg}</Banner> : null}
+      </Card>
 
       {Platform.OS === 'web' ? (
         <Banner tone="warn">

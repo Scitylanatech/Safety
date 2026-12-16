@@ -10,6 +10,7 @@ import { sendSms } from './sms.js';
 import { incidentPage, ridePage } from './pages.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
+import { knownUserId, usersRouter } from './users.js';
 
 const PORT = Number(process.env.PORT || 4000);
 // The address contacts open from their SMS. Must be reachable from the internet in production.
@@ -75,6 +76,9 @@ const parseJson = (s) => {
 };
 const cleanText = (s, n = 200) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
 
+// ---------- app users & Google sign-in ----------
+app.use('/api', usersRouter(rateLimit));
+
 // ---------- police stations ----------
 app.get('/api/police', rateLimit(60, 60 * 60_000), async (req, res) => {
   const lat = Number(req.query.lat);
@@ -99,6 +103,7 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
   const ride = await db.put('rides', id, {
     id,
     name: cleanText(meta.name, 60) || 'A SafeNg user',
+    userId: knownUserId(meta.userId),
     plate: cleanText(meta.plate, 20),
     notes: cleanText(meta.notes, 300),
     startLocation: parseLocation(meta.location),
@@ -138,7 +143,7 @@ function sosMessage(inc, url) {
 }
 
 app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
-  const { name, contacts, location, stations, rideId } = req.body || {};
+  const { name, contacts, location, stations, rideId, userId } = req.body || {};
   const phones = (Array.isArray(contacts) ? contacts : [])
     .map((c) => c?.phone)
     .filter(isPhone)
@@ -160,6 +165,7 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
     name: cleanText(name, 60) || 'A SafeNg user',
     phones,
     rideId: typeof rideId === 'string' && db.get('rides', rideId) ? rideId : undefined,
+    userId: knownUserId(userId),
     stations: stationList.slice(0, 3).map((s) => ({
       name: cleanText(s.name, 80) || 'Police station',
       phone: cleanText(s.phone, 20) || undefined,
@@ -217,6 +223,8 @@ app.post(
     await db.put('reports', id, {
       id,
       category: cleanText(meta.category, 40),
+      // Anonymous means anonymous: never link the report to a user.
+      userId: meta.anonymous ? undefined : knownUserId(meta.userId),
       description: cleanText(meta.description, 2000),
       location: parseLocation(meta.location),
       occurredAt: Number(meta.occurredAt) || Date.now(),

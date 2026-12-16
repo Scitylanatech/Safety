@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteMediaFolder } from '@/lib/media';
-import type { Contact, Incident, Profile, Report, Ride } from '@/lib/types';
+import type { Account, Contact, Incident, Profile, Report, Ride } from '@/lib/types';
+import { uid } from '@/lib/util';
 
 export const MIN_CONTACTS = 3;
 export const MAX_CONTACTS = 5;
@@ -12,10 +13,17 @@ type State = {
   ride?: Ride;
   incident?: Incident;
   reports: Report[];
+  account: Account;
 };
 
 const STORAGE_KEY = 'safeng:state:v1';
-const initial: State = { profile: { name: '', codeWord: '', onboarded: false }, contacts: [], reports: [] };
+const initial: State = {
+  profile: { name: '', codeWord: '', onboarded: false },
+  contacts: [],
+  reports: [],
+  account: { installId: '' },
+};
+const newInstallId = () => uid() + uid() + uid();
 
 type Store = State & {
   loaded: boolean;
@@ -28,6 +36,7 @@ type Store = State & {
   setIncident: (i: Incident | undefined) => void;
   updateIncident: (patch: Partial<Incident>) => void;
   saveReport: (r: Report) => void;
+  setAccount: (a: Partial<Account>) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -40,7 +49,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => raw && setState({ ...initial, ...JSON.parse(raw) }))
+      .then((raw) => {
+        const saved = raw ? (JSON.parse(raw) as Partial<State>) : {};
+        const account = { ...initial.account, ...saved.account };
+        if (!account.installId) account.installId = newInstallId();
+        setState({ ...initial, ...saved, account });
+      })
       .catch(() => {})
       .finally(() => setLoaded(true));
   }, []);
@@ -72,6 +86,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setIncident: (incident) => patch(() => ({ incident })),
       updateIncident: (p) => patch((s) => (s.incident ? { incident: { ...s.incident, ...p } } : {})),
       saveReport: (r) => patch((s) => ({ reports: [r, ...s.reports.filter((x) => x.id !== r.id)] })),
+      setAccount: (a) => patch((s) => ({ account: { ...s.account, ...a } })),
     }),
     [state, loaded, patch, startRide],
   );

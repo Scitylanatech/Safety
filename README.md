@@ -14,6 +14,7 @@ One codebase runs as a **web app** (shareable link, installable to the home scre
 | **Crime report** | Category, description, photos, audio, automatic location and timestamp, optional anonymity. Saved offline and resendable if there is no network. |
 | **Discreet mode** | Black out the screen during an SOS while it keeps recording. Triple-tap to return. |
 | **Cancel protection** | Stopping an SOS requires your code word, so an attacker can't just tap "cancel". |
+| **Google sign-in (optional)** | App users can sign in with Google to back up their name and SOS contacts and restore them on a new phone. The code word is never uploaded. Nobody has to sign in to use SOS. |
 | **Offline fallback** | If the server can't be reached, the phone's SMS app opens with the alert pre-filled. |
 
 ## Admin dashboard
@@ -25,6 +26,7 @@ Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 - **Crime reports:** photos and audio, status workflow (New → Reviewing → Sent to police → Closed), notes, CSV export
 - **Rides:** the vehicle and driver photos users took, linked to any SOS
 - **Hotspot map:** where SOS alerts and reports cluster (7/30/90/365 days)
+- **App users:** total, active in the last 7 days, new today, signed in with Google, by platform; each user's SOS alerts, rides and reports (anonymous reports are never linked)
 - **Admins and Activity log:** individual accounts with roles, and a record of who did what
 
 ### Accounts and roles
@@ -39,6 +41,18 @@ Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 - **New accounts:** get a one-time temporary password and must change it at first login.
 - **Changing access:** changing someone's role, disabling them or resetting their password logs them out immediately. You can't change your own access, and the last active Admin can't be removed.
 - **Passwords:** stored as scrypt hashes. Sessions last 12 hours; 5 failed logins lock an IP or email for 15 minutes.
+
+## Turning on "Sign in with Google"
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project (e.g. *SafeNg*).
+2. Open **Google Auth Platform**. Under **Branding**, set the app name *SafeNg* and a support email. Under **Audience**, choose **External**, then **Publish app**. The basic email/profile sign-in needs no Google review.
+3. **Clients → Create client:**
+   - **Application type:** Web application
+   - **Authorized JavaScript origins:** `https://safeng.onrender.com` (plus your own domain if you add one, and `http://localhost:4000` for local testing)
+   - Leave redirect URIs empty.
+4. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) and set it as `GOOGLE_CLIENT_ID` on the server (Render → Environment). No rebuild is needed; the app reads it from the server.
+
+**Phone apps:** Google sign-in currently works on the web version. The Android and iOS apps show a note instead. Adding it there needs `@react-native-google-signin/google-signin`, Android and iOS OAuth clients, and a new app build. Put any extra client IDs in `GOOGLE_EXTRA_CLIENT_IDS` (comma-separated) so the server accepts them.
 
 ## Project layout
 
