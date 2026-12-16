@@ -39,3 +39,8 @@ export async function update(table, id, fn) {
   await persist();
   return db[table][id];
 }
+
+/** All rows of a table, newest first. */
+export function all(table) {
+  return Object.values(db[table]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}

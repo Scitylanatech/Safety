@@ -9,6 +9,7 @@ import { UPLOAD_DIR } from './db.js';
 import { sendSms } from './sms.js';
 import { incidentPage, ridePage } from './pages.js';
 import { nearestStations } from './police.js';
+import { adminRouter } from './admin.js';
 
 const PORT = Number(process.env.PORT || 4000);
 // The address contacts open from their SMS. Must be reachable from the internet in production.
@@ -246,6 +247,8 @@ app.get('/r/:id', (req, res) => {
 app.use('/media', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', maxAge: '1h' }));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
+
+app.use('/admin', adminRouter());
 
 // Serve the web app (mobile/dist from `npm run build:web`) from the same address, so phones
 // need only one link and the app finds the API on its own origin.

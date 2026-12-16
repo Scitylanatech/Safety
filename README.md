@@ -16,6 +16,19 @@ One codebase runs as a **web app** (shareable link, installable to the home scre
 | **Cancel protection** | Stopping an SOS requires your code word, so an attacker can't just tap "cancel". |
 | **Offline fallback** | If the server can't be reached, the phone's SMS app opens with the alert pre-filled. |
 
+## Admin dashboard
+
+Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`) and log in with `ADMIN_PASSWORD`.
+
+- **Overview:** active SOS alerts (auto-refreshing), today's numbers
+- **SOS incidents:** location history, audio clips, police stations, the person's contacts, admin notes, close false alarms
+- **Crime reports:** photos and audio, status workflow (New → Reviewing → Sent to police → Closed), notes, CSV export
+- **Rides:** the vehicle and driver photos users took, linked to any SOS
+- **Hotspot map:** where SOS alerts and reports cluster (7/30/90/365 days)
+
+Admin is disabled until `ADMIN_PASSWORD` (10+ characters) is set. Sessions last 12 hours; 5 wrong
+passwords lock an IP out for 15 minutes. Changing the password logs everyone out.
+
 ## Project layout
 
 ```

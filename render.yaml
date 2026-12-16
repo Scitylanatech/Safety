@@ -12,6 +12,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: ADMIN_PASSWORD     # you'll be asked for this when deploying; admin is at /admin
+        sync: false
       - key: SMS_PROVIDER
         value: console        # change to termii or twilio and add keys below to send real texts
       - key: TERMII_API_KEY
