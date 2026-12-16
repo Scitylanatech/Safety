@@ -3,7 +3,7 @@
 import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
-import { iconLinks, markSvg } from './brand.js';
+import { PUBLIC_BASE, iconLinks, markSvg } from './brand.js';
 import { CONTEXTS, EMERGENCY_TYPES, GENDERS, WATCH_SITUATIONS } from './emergency.js';
 import {
   MIN_PASSWORD,
@@ -64,6 +64,13 @@ const tooManyFailures = (...keys) => keys.some((k) => recentFailures(k).length >
 const recordFailure = (...keys) => keys.forEach((k) => recentFailures(k).push(Date.now()));
 
 /** 08031234567 -> 0803•••4567 for roles that don't need full numbers. */
+// wa.me needs the international number without "+"; local Nigerian numbers (0803…) get 234.
+const waDigits = (p) => {
+  const d = String(p).replace(/\D/g, '');
+  return /^0\d{10}$/.test(d) ? `234${d.slice(1)}` : d;
+};
+/** The incident's contacts with names (older incidents only stored phone numbers). */
+const incidentContacts = (i) => (i.contacts?.length ? i.contacts : (i.phones || []).map((phone) => ({ phone })));
 const maskPhone = (p) => String(p).replace(/^(\+?\d{4})\d+(\d{4})$/, '$1•••$2');
 /** ada.okafor@gmail.com -> a•••@gmail.com for roles that don't need full addresses. */
 const maskEmail = (e) => String(e).replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
@@ -127,6 +134,9 @@ ${head}
   form.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   audio{width:100%;max-width:420px} ul.notes{padding-left:18px} .notes li{margin-bottom:6px}
   .thumb{width:44px;height:44px;object-fit:cover;border-radius:6px}
+  a.act{display:inline-block;padding:4px 10px;border-radius:999px;border:1px solid var(--border);text-decoration:none;font-size:13px;font-weight:600;color:var(--text)}
+  a.act.wa{background:#25d366;border-color:#25d366;color:#0b1220}
+  table.contacts td{padding:8px 10px}
 </style></head><body>
 <header><a class="brand" href="/admin">${markSvg(28)}safeng <small>Admin</small></a>
 <nav>${NAV.filter(([, , role]) => can(res.locals.user, role))
@@ -156,6 +166,20 @@ const typeBadge = (i) =>
 const genderLabel = (g) => (g && g !== 'unspecified' ? GENDERS[g] : '');
 const statusBadge = (s) =>
   `<span class="badge ${{ new: 'b-red', reviewing: 'b-amber', forwarded: 'b-blue', closed: 'b-green' }[s] || ''}">${esc(REPORT_STATUSES[s] || s)}</span>`;
+
+/** Contacts with Call / WhatsApp buttons for Responders; Viewers see names and partly hidden numbers. */
+function contactsTable(contacts, user, waHref) {
+  if (!contacts.length) return '<p class="muted">None.</p>';
+  const full = can(user, 'responder');
+  return `<table class="contacts"><tbody>${contacts
+    .map(
+      (c, n) => `<tr><td><b>${esc(c.name || 'Contact')}</b>${c.relation ? `<br><span class="muted">${esc(c.relation)}</span>` : ''}</td>
+      <td style="white-space:nowrap">${esc(full ? c.phone : maskPhone(c.phone))}</td>
+      <td style="white-space:nowrap">${full ? `<a class="act" href="tel:${esc(c.phone)}">Call</a> <a class="act wa" href="${waHref(n)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`,
+    )
+    .join('')}</tbody></table>
+  ${full ? '' : '<p class="muted">Responders can see full numbers and call or WhatsApp contacts.</p>'}`;
+}
 
 function notesHtml(notes = [], action, canEdit) {
   return `<h2>Admin notes</h2>
@@ -367,7 +391,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
           <p>${place(l)}${l?.accuracy ? ` <span class="muted">±${Math.round(l.accuracy)} m</span>` : ''}<br>${l ? `<span class="muted">Updated ${esc(time(l.at))}</span>` : ''}</p>
           ${l ? `<a href="${mapsUrl(l)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}
           <h2>Emergency contacts</h2>
-          <ul>${i.phones.map((p) => (can(user, 'responder') ? `<li><a href="tel:${esc(p)}">${esc(p)}</a></li>` : `<li>${esc(maskPhone(p))}</li>`)).join('')}</ul>
+          ${contactsTable(incidentContacts(i), user, (n) => `/admin/incidents/${esc(i.id)}/whatsapp/${n}`)}
         </div>
         <div class="card"><h2 style="margin-top:0">Nearest police stations</h2>
           ${i.stations?.length ? `<ol>${i.stations.map((s) => `<li>${esc(s.name)} · ${esc(s.distanceKm)} km ${s.phone ? `· <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''} · <a href="${mapsUrl(s)}" target="_blank" rel="noopener">map</a></li>`).join('')}</ol>` : '<p class="muted">None found.</p>'}
@@ -386,6 +410,30 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
         .join('')}</tbody></table>` : '<p class="muted">No location received.</p>'}
       ${notesHtml(i.notes, `/admin/incidents/${esc(i.id)}/note`, can(user, 'responder'))}`,
     });
+  });
+
+  // WhatsApp a contact with a prefilled message. Goes through here so the activity log records who reached out.
+  r.get('/incidents/:id/whatsapp/:n', requireRole('responder'), async (req, res) => {
+    const i = db.get('incidents', req.params.id);
+    const c = i && incidentContacts(i)[Number(req.params.n)];
+    if (!c) return res.status(404).send('Not found');
+    const base = PUBLIC_BASE || `${req.protocol}://${req.get('host')}`;
+    const what =
+      i.type === 'missed_checkin'
+        ? `missed a safety check-in on SafeNg at ${time(i.createdAt)}`
+        : `raised an SOS on SafeNg at ${time(i.createdAt)}${i.type ? ` (${EMERGENCY_TYPES[i.type]})` : ''}`;
+    const text = `Hello${c.name ? ` ${c.name}` : ''}, this is the SafeNg safety team. ${i.name} listed you as an emergency contact and ${what}. Are you able to reach them, or do you know where they are? Live updates: ${base}/i/${i.id}`;
+    await audit(res.locals.user, 'opened WhatsApp to SOS contact', `incident ${i.id}`, `${c.name || 'contact'} ${c.phone}`);
+    res.redirect(`https://wa.me/${waDigits(c.phone)}?text=${encodeURIComponent(text)}`);
+  });
+
+  r.get('/app-users/:id/whatsapp/:n', requireRole('responder'), async (req, res) => {
+    const u = db.get('users', req.params.id);
+    const c = u?.backup?.contacts?.[Number(req.params.n)];
+    if (!c) return res.status(404).send('Not found');
+    const text = `Hello ${c.name}, this is the SafeNg safety team. ${u.name || 'A SafeNg user'} listed you as an emergency contact.`;
+    await audit(res.locals.user, 'opened WhatsApp to user contact', `user ${u.id}`, `${c.name} ${c.phone}`);
+    res.redirect(`https://wa.me/${waDigits(c.phone)}?text=${encodeURIComponent(text)}`);
   });
 
   r.post('/incidents/:id/note', requireRole('responder'), async (req, res) => {
@@ -599,7 +647,7 @@ button{background:#3ee6b5;border-color:#3ee6b5;color:#0b1220;font-weight:700;cur
         <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}</p>
         ${u.backup ? `<p class="muted">Contacts backed up ${esc(time(u.backup.at))}.</p>` : ''}
       </div><div class="card">
-        ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2><ul>${u.backup.contacts.map((c) => `<li>${esc(c.name)}${c.relation ? ` (${esc(c.relation)})` : ''} · <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></li>`).join('')}</ul>` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
+        ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2>${contactsTable(u.backup.contacts, user, (n) => `/admin/app-users/${esc(u.id)}/whatsapp/${n}`)}` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
       </div></div>
       <h2>SOS incidents (${incidents.length})</h2>
       ${incidents.length ? `<ul>${incidents.map((i) => `<li><a href="/admin/incidents/${esc(i.id)}">${esc(time(i.createdAt))}</a> ${typeBadge(i)} ${incidentBadge(i)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}

@@ -77,6 +77,12 @@ const parseJson = (s) => {
   }
 };
 const cleanText = (s, n = 200) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
+/** SOS contacts as sent by the app: name, phone and relationship. Admins see these during an alert. */
+const parseContacts = (list) =>
+  (Array.isArray(list) ? list : [])
+    .filter((c) => isPhone(c?.phone))
+    .slice(0, MAX_CONTACTS)
+    .map((c) => ({ name: cleanText(c.name, 60) || undefined, phone: c.phone.replace(/[\s-]/g, ''), relation: cleanText(c.relation, 40) || undefined }));
 
 // ---------- app users & Google sign-in ----------
 app.use('/api', usersRouter(rateLimit));
@@ -151,10 +157,8 @@ function sosMessage(inc, url) {
 
 app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
   const { name, contacts, location, stations, rideId, watchId, userId, type, gender } = req.body || {};
-  const phones = (Array.isArray(contacts) ? contacts : [])
-    .map((c) => c?.phone)
-    .filter(isPhone)
-    .slice(0, MAX_CONTACTS);
+  const contactList = parseContacts(contacts);
+  const phones = contactList.map((c) => c.phone);
   if (!phones.length) return res.status(400).json({ error: 'At least one valid contact phone is required' });
 
   const id = newId();
@@ -176,6 +180,7 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
     type: cleanType(type) || (ride ? 'one_chance' : undefined),
     context: ride ? 'ride' : watch ? 'watch' : 'anytime',
     phones,
+    contacts: contactList,
     rideId: ride,
     watchId: watch ? watch.id : undefined,
     userId: knownUserId(userId),
@@ -276,7 +281,8 @@ const cleanDeadline = (d) => (Number.isFinite(+d) && +d > Date.now() && +d < Dat
 
 app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
   const b = req.body || {};
-  const phones = (Array.isArray(b.contacts) ? b.contacts : []).map((c) => c?.phone).filter(isPhone).slice(0, MAX_CONTACTS);
+  const contactList = parseContacts(b.contacts);
+  const phones = contactList.map((c) => c.phone);
   if (!phones.length) return res.status(400).json({ error: 'At least one valid contact phone is required' });
   const id = newId();
   const loc = parseLocation(b.location);
@@ -286,6 +292,7 @@ app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
     gender: cleanGender(b.gender),
     userId: knownUserId(b.userId),
     phones,
+    contacts: contactList,
     situation: cleanSituation(b.situation),
     note: cleanText(b.note, 200) || undefined,
     deadline: cleanDeadline(b.deadline),
@@ -365,6 +372,7 @@ async function checkWatches() {
         watchId: w.id,
         userId: w.userId,
         phones: w.phones,
+        contacts: w.contacts,
         stations: stations.slice(0, 3).map((s) => ({ name: cleanText(s.name, 80) || 'Police station', phone: cleanText(s.phone, 20) || undefined, lat: +s.lat, lng: +s.lng, distanceKm: Number(s.distanceKm).toFixed(1) })),
         locations: [...w.locations],
         audio: [],

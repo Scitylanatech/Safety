@@ -34,6 +34,10 @@ export function ContactsEditor({ contacts, onChange }: { contacts: Contact[]; on
           ? `Add ${remaining} more required contact${remaining > 1 ? 's' : ''} (${contacts.length}/${MAX_CONTACTS}).`
           : `${contacts.length}/${MAX_CONTACTS} contacts. ${contacts.length < MAX_CONTACTS ? 'Adding up to 5 is recommended.' : ''}`}
       </P>
+      <P muted>
+        Use WhatsApp numbers where possible. During an SOS your contacts get a text, and the SafeNg team may also reach
+        them on WhatsApp to help find you.
+      </P>
 
       {contacts.map((c, i) => (
         <Card key={c.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -67,6 +71,7 @@ export function ContactsEditor({ contacts, onChange }: { contacts: Contact[]; on
             placeholder="0803 123 4567"
             keyboardType="phone-pad"
             error={error}
+            hint="Use their WhatsApp number if they have one."
           />
           <Field label="Relationship (optional)" value={relation} onChangeText={setRelation} placeholder="Sister, friend…" />
           <Button title="Add contact" onPress={add} />

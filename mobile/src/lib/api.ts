@@ -62,7 +62,7 @@ export function startSos(payload: {
 }) {
   return request<{ id: string; url: string; sent: number }>(
     '/api/sos',
-    json({ ...payload, userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone })) }),
+    json({ ...payload, userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, relation: c.relation })) }),
     10000,
   );
 }
@@ -89,7 +89,7 @@ export const startWatchOnServer = (w: Watch, opts: { name: string; gender?: Gend
       name: opts.name,
       gender: opts.gender,
       userId: apiUserId,
-      contacts: opts.contacts.map((c) => ({ phone: c.phone })),
+      contacts: opts.contacts.map((c) => ({ name: c.name, phone: c.phone, relation: c.relation })),
       situation: w.situation,
       note: w.note,
       deadline: w.deadline,

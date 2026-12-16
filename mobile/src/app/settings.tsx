@@ -107,7 +107,8 @@ export default function Settings() {
         <H2>Privacy</H2>
         <P muted>
           Your contacts, photos and recordings stay on this phone until you raise an SOS, share a ride or send a report.
-          Then they are sent to the SafeNg server so your contacts can see them via a private link.
+          Then they are sent to the SafeNg server so your contacts can see them via a private link. During an SOS or a
+          missed check-in, the SafeNg team can see your contacts' names and numbers and may call or WhatsApp them.
         </P>
         <P muted>Server: {API_URL || 'this website'}</P>
       </Card>
