@@ -12,7 +12,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: ADMIN_PASSWORD     # you'll be asked for this when deploying; admin is at /admin
+      - key: ADMIN_EMAIL        # first admin login for /admin (you'll be asked when deploying)
+        sync: false
+      - key: ADMIN_PASSWORD     # 10+ characters; add more admins with roles inside the dashboard
         sync: false
       - key: SMS_PROVIDER
         value: console        # change to termii or twilio and add keys below to send real texts

@@ -18,16 +18,27 @@ One codebase runs as a **web app** (shareable link, installable to the home scre
 
 ## Admin dashboard
 
-Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`) and log in with `ADMIN_PASSWORD`.
+Open **`/admin`** on the server (e.g. `https://your-app.onrender.com/admin`).
 
 - **Overview:** active SOS alerts (auto-refreshing), today's numbers
-- **SOS incidents:** location history, audio clips, police stations, the person's contacts, admin notes, close false alarms
+- **SOS incidents:** location history, audio clips, police stations, the person's contacts, notes, close false alarms
 - **Crime reports:** photos and audio, status workflow (New → Reviewing → Sent to police → Closed), notes, CSV export
 - **Rides:** the vehicle and driver photos users took, linked to any SOS
 - **Hotspot map:** where SOS alerts and reports cluster (7/30/90/365 days)
+- **Admins and Activity log:** individual accounts with roles, and a record of who did what
 
-Admin is disabled until `ADMIN_PASSWORD` (10+ characters) is set. Sessions last 12 hours; 5 wrong
-passwords lock an IP out for 15 minutes. Changing the password logs everyone out.
+### Accounts and roles
+
+| Role | Can |
+|---|---|
+| **Viewer** | See everything, read-only. Contacts' phone numbers are partly hidden. |
+| **Responder** | Viewer + add notes, change report status, close SOS incidents, export CSV |
+| **Admin** | Responder + create/manage admin accounts, view the activity log |
+
+- **First account:** on first start, if there are no accounts, the server creates an Admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (10+ characters). Add everyone else from **Admins** in the dashboard.
+- **New accounts:** get a one-time temporary password and must change it at first login.
+- **Changing access:** changing someone's role, disabling them or resetting their password logs them out immediately. You can't change your own access, and the last active Admin can't be removed.
+- **Passwords:** stored as scrypt hashes. Sessions last 12 hours; 5 failed logins lock an IP or email for 15 minutes.
 
 ## Project layout
 

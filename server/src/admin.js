@@ -1,14 +1,30 @@
-// SafeNg admin dashboard: server-rendered, password-protected (ADMIN_PASSWORD).
+// SafeNg admin dashboard: server-rendered, with individual admin accounts and roles.
 // Mounted at /admin. Sees live SOS incidents, crime reports, rides and a hotspot map.
 import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
-
-const PASSWORD = process.env.ADMIN_PASSWORD || '';
-// Deriving the secret from the password means changing the password logs everyone out.
-const SECRET = process.env.ADMIN_SESSION_SECRET || crypto.createHash('sha256').update('safeng-admin:' + PASSWORD).digest('hex');
-const COOKIE = 'safeng_admin';
-const SESSION_MS = 12 * 60 * 60_000;
+import {
+  MIN_PASSWORD,
+  ROLES,
+  ROLE_HELP,
+  ROLE_LABELS,
+  activeAdminCount,
+  audit,
+  burnTime,
+  can,
+  createAdmin,
+  endSession,
+  ensureBootstrapAdmin,
+  findAdminByEmail,
+  generatePassword,
+  hashPassword,
+  listAdmins,
+  normEmail,
+  passwordProblem,
+  sessionUser,
+  startSession,
+  verifyPassword,
+} from './adminAuth.js';
 
 export const REPORT_STATUSES = {
   new: 'New',
@@ -34,51 +50,28 @@ const DAY = 24 * 60 * 60_000;
 const reportStatus = (r) => r.status || 'new';
 const lastLoc = (i) => i.locations?.[i.locations.length - 1];
 
-function sign(value) {
-  return crypto.createHmac('sha256', SECRET).update(value).digest('base64url');
-}
-function safeEqual(a, b) {
-  const ha = crypto.createHash('sha256').update(String(a)).digest();
-  const hb = crypto.createHash('sha256').update(String(b)).digest();
-  return crypto.timingSafeEqual(ha, hb);
-}
-function cookies(req) {
-  return Object.fromEntries(
-    (req.headers.cookie || '')
-      .split(';')
-      .map((c) => c.trim().split('='))
-      .filter(([k, v]) => k && v)
-      .map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]),
-  );
-}
-function isLoggedIn(req) {
-  const [exp, sig] = (cookies(req)[COOKIE] || '').split('.');
-  return !!exp && !!sig && Number(exp) > Date.now() && safeEqual(sig, sign(exp));
-}
-function setSession(req, res, maxAgeMs) {
-  const exp = String(Date.now() + maxAgeMs);
-  const value = maxAgeMs > 0 ? `${exp}.${sign(exp)}` : '';
-  res.setHeader(
-    'Set-Cookie',
-    `${COOKIE}=${value}; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=${Math.max(0, Math.floor(maxAgeMs / 1000))}${req.secure ? '; Secure' : ''}`,
-  );
-}
-
-// Failed-login throttle: 5 wrong passwords per IP per 15 minutes.
+// Failed-login throttle, keyed by IP and by email: 5 failures per 15 minutes.
 const failures = new Map();
-function tooManyFailures(ip) {
-  const recent = (failures.get(ip) || []).filter((t) => Date.now() - t < 15 * 60_000);
-  failures.set(ip, recent);
-  return recent.length >= 5;
-}
+const recentFailures = (key) => {
+  const recent = (failures.get(key) || []).filter((t) => Date.now() - t < 15 * 60_000);
+  failures.set(key, recent);
+  return recent;
+};
+const tooManyFailures = (...keys) => keys.some((k) => recentFailures(k).length >= 5);
+const recordFailure = (...keys) => keys.forEach((k) => recentFailures(k).push(Date.now()));
+
+/** 08031234567 -> 0803•••4567 for roles that don't need full numbers. */
+const maskPhone = (p) => String(p).replace(/^(\+?\d{4})\d+(\d{4})$/, '$1•••$2');
 
 // ---------- layout ----------
 const NAV = [
-  ['/admin', 'Overview'],
-  ['/admin/incidents', 'SOS incidents'],
-  ['/admin/reports', 'Crime reports'],
-  ['/admin/rides', 'Rides'],
-  ['/admin/map', 'Hotspot map'],
+  ['/admin', 'Overview', 'viewer'],
+  ['/admin/incidents', 'SOS incidents', 'viewer'],
+  ['/admin/reports', 'Crime reports', 'viewer'],
+  ['/admin/rides', 'Rides', 'viewer'],
+  ['/admin/map', 'Hotspot map', 'viewer'],
+  ['/admin/users', 'Admins', 'admin'],
+  ['/admin/audit', 'Activity log', 'admin'],
 ];
 
 function page(res, { title, active, body, refresh, head = '' }) {
@@ -127,23 +120,38 @@ ${head}
   .thumb{width:44px;height:44px;object-fit:cover;border-radius:6px}
 </style></head><body>
 <header><strong>🛡️ SafeNg Admin</strong>
-<nav>${NAV.map(([href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${label}</a>`).join('')}</nav>
+<nav>${NAV.filter(([, , role]) => can(res.locals.user, role))
+    .map(([href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${label}</a>`)
+    .join('')}</nav>
+${res.locals.user ? `<a href="/admin/account" class="muted" style="text-decoration:none">${esc(res.locals.user.name)} · ${ROLE_LABELS[res.locals.user.role]}</a>` : ''}
 <form method="post" action="/admin/logout"><button class="plain">Log out</button></form></header>
-<main>${body}</main></body></html>`);
+<main>${flash(res)}${body}</main></body></html>`);
+}
+
+// One-time message passed through the redirect URL (?ok=… or ?err=…).
+function flash(res) {
+  const q = res.req.query;
+  if (q.ok) return `<div class="card" style="border-color:var(--green)">${esc(String(q.ok).slice(0, 200))}</div>`;
+  if (q.err) return `<div class="card" style="border-color:var(--red)">${esc(String(q.err).slice(0, 200))}</div>`;
+  return '';
 }
 
 const incidentBadge = (i) =>
   i.resolved
-    ? `<span class="badge b-green">${i.closedBy === 'admin' ? 'Closed by admin' : 'Safe'}</span>`
+    ? `<span class="badge b-green">${i.closedBy === 'admin' ? `Closed by ${esc(i.closedByName || 'admin')}` : 'Safe'}</span>`
     : `<span class="badge b-red">ACTIVE</span>`;
 const statusBadge = (s) =>
   `<span class="badge ${{ new: 'b-red', reviewing: 'b-amber', forwarded: 'b-blue', closed: 'b-green' }[s] || ''}">${esc(REPORT_STATUSES[s] || s)}</span>`;
 
-function notesHtml(notes = [], action) {
+function notesHtml(notes = [], action, canEdit) {
   return `<h2>Admin notes</h2>
-  ${notes.length ? `<ul class="notes">${notes.map((n) => `<li>${esc(n.text)} <span class="muted">· ${esc(time(n.at))}</span></li>`).join('')}</ul>` : '<p class="muted">No notes yet.</p>'}
-  <form method="post" action="${action}"><textarea name="note" maxlength="1000" placeholder="e.g. Called contact, police informed at Ikeja division…" required></textarea><p><button>Add note</button></p></form>`;
+  ${notes.length ? `<ul class="notes">${notes.map((n) => `<li>${esc(n.text)} <span class="muted">· ${esc(n.by || 'admin')} · ${esc(time(n.at))}</span></li>`).join('')}</ul>` : '<p class="muted">No notes yet.</p>'}
+  ${canEdit ? `<form method="post" action="${action}"><textarea name="note" maxlength="1000" placeholder="e.g. Called contact, police informed at Ikeja division…" required></textarea><p><button>Add note</button></p></form>` : ''}`;
 }
+
+/** Route guard: 403 unless the logged-in admin has at least `role`. */
+const requireRole = (role) => (_req, res, next) =>
+  can(res.locals.user, role) ? next() : res.status(403).type('text').send(`This needs the ${ROLE_LABELS[role]} role.`);
 
 function photosHtml(files = []) {
   if (!files.length) return '<p class="muted">No photos.</p>';
@@ -163,6 +171,7 @@ function rowLink(href) {
 // ---------- router ----------
 export function adminRouter() {
   const r = express.Router();
+  ensureBootstrapAdmin().catch((e) => console.error('[admin] bootstrap failed', e));
   r.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
   r.use((req, res, next) => {
@@ -172,11 +181,11 @@ export function adminRouter() {
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
     });
-    if (!PASSWORD) {
-      return res.status(503).type('text').send('Admin is disabled. Set the ADMIN_PASSWORD environment variable (at least 10 characters) and restart.');
-    }
-    if (PASSWORD.length < 10) {
-      return res.status(503).type('text').send('ADMIN_PASSWORD is too short. Use at least 10 characters and restart.');
+    if (!listAdmins().length) {
+      return res
+        .status(503)
+        .type('text')
+        .send(`Admin is not set up. Set ADMIN_EMAIL and ADMIN_PASSWORD (at least ${MIN_PASSWORD} characters) and restart to create the first admin account.`);
     }
     // Reject cross-site form posts (defence in depth on top of SameSite=Strict).
     if (req.method === 'POST' && req.headers.origin) {
@@ -187,35 +196,54 @@ export function adminRouter() {
   });
 
   // --- auth ---
-  const loginPage = (res, error) =>
+  const loginPage = (res, error, email) =>
     res.type('html').send(`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>SafeNg Admin login</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0f14;color:#f2f4f7;font:16px system-ui,sans-serif}
 form{background:#141a22;border:1px solid #2a3442;border-radius:14px;padding:28px;width:min(360px,90vw)}h1{font-size:20px;margin:0 0 16px}
 input,button{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #2a3442;background:#1c2430;color:#f2f4f7;margin-bottom:12px}
 button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.err{color:#fda29b;margin:0 0 12px}</style></head>
 <body><form method="post" action="/admin/login"><h1>🛡️ SafeNg Admin</h1>${error ? `<p class="err">${esc(error)}</p>` : ''}
-<input type="password" name="password" placeholder="Admin password" autocomplete="current-password" autofocus required>
+<input type="email" name="email" placeholder="Email" autocomplete="username" value="${esc(email || '')}" ${email ? '' : 'autofocus'} required>
+<input type="password" name="password" placeholder="Password" autocomplete="current-password" ${email ? 'autofocus' : ''} required>
 <button>Log in</button></form></body></html>`);
 
-  r.get('/login', (req, res) => (isLoggedIn(req) ? res.redirect('/admin') : loginPage(res)));
+  r.get('/login', async (req, res) => ((await sessionUser(req)) ? res.redirect('/admin') : loginPage(res)));
 
-  r.post('/login', (req, res) => {
-    if (tooManyFailures(req.ip)) return loginPage(res.status(429), 'Too many attempts. Try again in 15 minutes.');
-    if (!safeEqual(req.body?.password || '', PASSWORD)) {
-      failures.get(req.ip).push(Date.now());
-      return loginPage(res.status(401), 'Wrong password.');
+  r.post('/login', async (req, res) => {
+    const email = normEmail(req.body?.email);
+    const password = String(req.body?.password || '');
+    if (tooManyFailures(`ip:${req.ip}`, `email:${email}`)) {
+      return loginPage(res.status(429), 'Too many attempts. Try again in 15 minutes.', email);
     }
-    failures.delete(req.ip);
-    setSession(req, res, SESSION_MS);
-    res.redirect('/admin');
+    const user = findAdminByEmail(email);
+    const ok = user && !user.disabled ? await verifyPassword(password, user.passwordHash) : (await burnTime(password), false);
+    if (!ok) {
+      recordFailure(`ip:${req.ip}`, `email:${email}`);
+      await audit(null, 'login failed', email);
+      return loginPage(res.status(401), 'Wrong email or password.', email);
+    }
+    failures.delete(`email:${email}`);
+    await db.update('admins', user.id, (u) => void (u.lastLoginAt = Date.now()));
+    await startSession(req, res, user);
+    await audit(user, 'logged in');
+    res.redirect(user.mustChangePassword ? '/admin/account' : '/admin');
   });
 
-  r.post('/logout', (req, res) => {
-    setSession(req, res, 0);
+  r.post('/logout', async (req, res) => {
+    const user = await sessionUser(req);
+    if (user) await audit(user, 'logged out');
+    endSession(req, res);
     res.redirect('/admin/login');
   });
 
-  r.use((req, res, next) => (isLoggedIn(req) ? next() : res.redirect('/admin/login')));
+  r.use(async (req, res, next) => {
+    const user = await sessionUser(req);
+    if (!user) return res.redirect('/admin/login');
+    res.locals.user = user;
+    // New accounts and reset passwords must be changed before anything else.
+    if (user.mustChangePassword && !req.path.startsWith('/account')) return res.redirect('/admin/account');
+    next();
+  });
 
   // --- overview ---
   r.get('/', (_req, res) => {
@@ -274,6 +302,7 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
   });
 
   r.get('/incidents/:id', (req, res) => {
+    const user = res.locals.user;
     const i = db.get('incidents', req.params.id);
     if (!i) return res.status(404).send('Not found');
     const l = lastLoc(i);
@@ -290,11 +319,11 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
           <p>${place(l)}${l?.accuracy ? ` <span class="muted">±${Math.round(l.accuracy)} m</span>` : ''}<br>${l ? `<span class="muted">Updated ${esc(time(l.at))}</span>` : ''}</p>
           ${l ? `<a href="${mapsUrl(l)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}
           <h2>Emergency contacts</h2>
-          <ul>${i.phones.map((p) => `<li><a href="tel:${esc(p)}">${esc(p)}</a></li>`).join('')}</ul>
+          <ul>${i.phones.map((p) => (can(user, 'responder') ? `<li><a href="tel:${esc(p)}">${esc(p)}</a></li>` : `<li>${esc(maskPhone(p))}</li>`)).join('')}</ul>
         </div>
         <div class="card"><h2 style="margin-top:0">Nearest police stations</h2>
           ${i.stations?.length ? `<ol>${i.stations.map((s) => `<li>${esc(s.name)} · ${esc(s.distanceKm)} km ${s.phone ? `· <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''} · <a href="${mapsUrl(s)}" target="_blank" rel="noopener">map</a></li>`).join('')}</ol>` : '<p class="muted">None found.</p>'}
-          ${!i.resolved ? `<h2>Close incident</h2><p class="muted">Use for false alarms or when the person is confirmed safe. Contacts are not texted.</p>
+          ${!i.resolved && can(user, 'responder') ? `<h2>Close incident</h2><p class="muted">Use for false alarms or when the person is confirmed safe. Contacts are not texted.</p>
           <form method="post" action="/admin/incidents/${esc(i.id)}/close" onsubmit="return confirm('Close this SOS?')"><button class="danger">Close incident</button></form>` : ''}
         </div>
       </div>
@@ -307,23 +336,30 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
         .reverse()
         .map((p) => `<tr><td>${esc(time(p.at))}</td><td><a href="${mapsUrl(p)}" target="_blank" rel="noopener">${place(p)}</a></td></tr>`)
         .join('')}</tbody></table>` : '<p class="muted">No location received.</p>'}
-      ${notesHtml(i.notes, `/admin/incidents/${esc(i.id)}/note`)}`,
+      ${notesHtml(i.notes, `/admin/incidents/${esc(i.id)}/note`, can(user, 'responder'))}`,
     });
   });
 
-  r.post('/incidents/:id/note', async (req, res) => {
+  r.post('/incidents/:id/note', requireRole('responder'), async (req, res) => {
     const text = String(req.body.note || '').trim().slice(0, 1000);
-    if (text) await db.update('incidents', req.params.id, (i) => void (i.notes = [...(i.notes || []), { at: Date.now(), text }]));
+    const by = res.locals.user.name;
+    if (text && (await db.update('incidents', req.params.id, (i) => void (i.notes = [...(i.notes || []), { at: Date.now(), text, by }])))) {
+      await audit(res.locals.user, 'added SOS note', `incident ${req.params.id}`, text);
+    }
     res.redirect(`/admin/incidents/${encodeURIComponent(req.params.id)}`);
   });
 
-  r.post('/incidents/:id/close', async (req, res) => {
+  r.post('/incidents/:id/close', requireRole('responder'), async (req, res) => {
+    let closed = false;
     await db.update('incidents', req.params.id, (i) => {
       if (i.resolved) return;
       i.resolved = true;
       i.resolvedAt = Date.now();
       i.closedBy = 'admin';
+      i.closedByName = res.locals.user.name;
+      closed = true;
     });
+    if (closed) await audit(res.locals.user, 'closed SOS', `incident ${req.params.id}`);
     res.redirect(`/admin/incidents/${encodeURIComponent(req.params.id)}`);
   });
 
@@ -359,12 +395,13 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
         .join('')}</div>
       <form class="filters" method="get"><input type="hidden" name="status" value="${esc(status)}">
         <select name="category" onchange="this.form.submit()"><option value="">All categories</option>${categories.map((c) => `<option ${c === category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-        <a href="/admin/reports.csv">⬇ Export CSV</a><span class="muted">${rows.length} shown${rows.length > 300 ? ' (latest 300)' : ''}</span></form>
+        ${can(res.locals.user, 'responder') ? '<a href="/admin/reports.csv">⬇ Export CSV</a>' : ''}<span class="muted">${rows.length} shown${rows.length > 300 ? ' (latest 300)' : ''}</span></form>
       ${rows.length ? reportTable(rows.slice(0, 300)) : '<p class="muted">No reports match.</p>'}`,
     });
   });
 
-  r.get('/reports.csv', (_req, res) => {
+  r.get('/reports.csv', requireRole('responder'), async (_req, res) => {
+    await audit(res.locals.user, 'exported reports CSV');
     // Prefix cells that a spreadsheet would treat as a formula (CSV injection).
     const cell = (v) => {
       let s = String(v ?? '');
@@ -394,6 +431,7 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
   });
 
   r.get('/reports/:id', (req, res) => {
+    const user = res.locals.user;
     const x = db.get('reports', req.params.id);
     if (!x) return res.status(404).send('Not found');
     const s = reportStatus(x);
@@ -410,33 +448,39 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
           <p style="white-space:pre-wrap">${x.description ? esc(x.description) : '<span class="muted">No description.</span>'}</p>
         </div>
         <div class="card"><h2 style="margin-top:0">Status</h2>
-          <form class="inline" method="post" action="/admin/reports/${esc(x.id)}/status">
+          ${can(user, 'responder') ? `<form class="inline" method="post" action="/admin/reports/${esc(x.id)}/status">
             <select name="status">${Object.entries(REPORT_STATUSES).map(([k, v]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
-            <button>Update</button></form>
-          ${x.statusHistory?.length ? `<ul class="notes">${x.statusHistory.map((h) => `<li>${esc(REPORT_STATUSES[h.status])} <span class="muted">· ${esc(time(h.at))}</span></li>`).join('')}</ul>` : ''}
+            <button>Update</button></form>` : ''}
+          ${x.statusHistory?.length ? `<ul class="notes">${x.statusHistory.map((h) => `<li>${esc(REPORT_STATUSES[h.status])} <span class="muted">· ${esc(h.by || 'admin')} · ${esc(time(h.at))}</span></li>`).join('')}</ul>` : ''}
         </div>
       </div>
       <h2>Photos (${x.photos?.length || 0})</h2>${photosHtml(x.photos)}
       <h2>Audio</h2>${x.audio ? `<audio controls preload="none" src="/media/${esc(x.audio)}"></audio>` : '<p class="muted">No audio.</p>'}
-      ${notesHtml(x.notes, `/admin/reports/${esc(x.id)}/note`)}`,
+      ${notesHtml(x.notes, `/admin/reports/${esc(x.id)}/note`, can(user, 'responder'))}`,
     });
   });
 
-  r.post('/reports/:id/status', async (req, res) => {
+  r.post('/reports/:id/status', requireRole('responder'), async (req, res) => {
     const status = req.body.status;
     if (REPORT_STATUSES[status]) {
+      let changed = false;
       await db.update('reports', req.params.id, (x) => {
         if (reportStatus(x) === status) return;
         x.status = status;
-        x.statusHistory = [...(x.statusHistory || []), { at: Date.now(), status }];
+        x.statusHistory = [...(x.statusHistory || []), { at: Date.now(), status, by: res.locals.user.name }];
+        changed = true;
       });
+      if (changed) await audit(res.locals.user, 'changed report status', `report ${req.params.id}`, REPORT_STATUSES[status]);
     }
     res.redirect(`/admin/reports/${encodeURIComponent(req.params.id)}`);
   });
 
-  r.post('/reports/:id/note', async (req, res) => {
+  r.post('/reports/:id/note', requireRole('responder'), async (req, res) => {
     const text = String(req.body.note || '').trim().slice(0, 1000);
-    if (text) await db.update('reports', req.params.id, (x) => void (x.notes = [...(x.notes || []), { at: Date.now(), text }]));
+    const by = res.locals.user.name;
+    if (text && (await db.update('reports', req.params.id, (x) => void (x.notes = [...(x.notes || []), { at: Date.now(), text, by }])))) {
+      await audit(res.locals.user, 'added report note', `report ${req.params.id}`, text);
+    }
     res.redirect(`/admin/reports/${encodeURIComponent(req.params.id)}`);
   });
 
@@ -521,6 +565,231 @@ button{background:#e5322d;border-color:#e5322d;font-weight:700;cursor:pointer}.e
         });
         if (markers.length) map.fitBounds(L.featureGroup(markers).getBounds().pad(0.2), { maxZoom: 14 });
       </script>`,
+    });
+  });
+
+  // --- my account ---
+  r.get('/account', (_req, res) => {
+    const u = res.locals.user;
+    page(res, {
+      title: 'My account',
+      active: '',
+      body: `<h1>My account</h1>
+      ${u.mustChangePassword ? '<div class="card" style="border-color:var(--amber)">Please choose your own password before continuing.</div>' : ''}
+      <div class="two"><div class="card">
+        <p><b>${esc(u.name)}</b><br>${esc(u.email)}<br>Role: ${ROLE_LABELS[u.role]} <span class="muted">· ${esc(ROLE_HELP[u.role])}</span></p>
+      </div><div class="card"><h2 style="margin-top:0">Change password</h2>
+        <form method="post" action="/admin/account/password">
+          <p><input type="password" name="current" placeholder="Current password" autocomplete="current-password" required style="width:100%"></p>
+          <p><input type="password" name="next" placeholder="New password (${MIN_PASSWORD}+ characters)" autocomplete="new-password" minlength="${MIN_PASSWORD}" required style="width:100%"></p>
+          <p><input type="password" name="confirm" placeholder="Repeat new password" autocomplete="new-password" required style="width:100%"></p>
+          <button>Change password</button>
+        </form></div></div>`,
+    });
+  });
+
+  r.post('/account/password', async (req, res) => {
+    const u = res.locals.user;
+    const { current = '', next = '', confirm = '' } = req.body;
+    const fail = (msg) => res.redirect(`/admin/account?err=${encodeURIComponent(msg)}`);
+    if (!(await verifyPassword(current, u.passwordHash))) return fail('Your current password is wrong.');
+    if (next !== confirm) return fail('The new passwords do not match.');
+    const problem = passwordProblem(next);
+    if (problem) return fail(problem);
+    if (next === current) return fail('Choose a password different from the current one.');
+    const passwordHash = await hashPassword(next);
+    const updated = await db.update('admins', u.id, (a) => {
+      a.passwordHash = passwordHash;
+      a.mustChangePassword = false;
+      a.sessionVersion += 1; // log out other devices
+    });
+    await startSession(req, res, updated);
+    await audit(u, 'changed own password');
+    res.redirect('/admin?ok=' + encodeURIComponent('Password changed.'));
+  });
+
+  // --- admin accounts (Admin role only) ---
+  const roleOptions = (selected) =>
+    Object.keys(ROLES)
+      .map((k) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${ROLE_LABELS[k]}</option>`)
+      .join('');
+
+  r.get('/users', requireRole('admin'), (_req, res) => {
+    const me = res.locals.user;
+    const users = listAdmins().sort((a, b) => ROLES[b.role] - ROLES[a.role] || a.name.localeCompare(b.name));
+    page(res, {
+      title: 'Admins',
+      active: '/admin/users',
+      body: `<h1>Admin accounts</h1>
+      <table><thead><tr><th>Name</th><th>Role</th><th>Last login</th><th>Status</th><th></th></tr></thead><tbody>
+      ${users
+        .map(
+          (u) => `<tr><td><b>${esc(u.name)}</b>${u.id === me.id ? ' <span class="muted">(you)</span>' : ''}<br><span class="muted">${esc(u.email)}</span></td>
+          <td>${ROLE_LABELS[u.role]}</td>
+          <td>${u.lastLoginAt ? `${esc(time(u.lastLoginAt))}` : '<span class="muted">Never</span>'}</td>
+          <td>${u.disabled ? '<span class="badge">Disabled</span>' : u.mustChangePassword ? '<span class="badge b-amber">Must set password</span>' : '<span class="badge b-green">Active</span>'}</td>
+          <td><a href="/admin/users/${esc(u.id)}">Manage</a></td></tr>`,
+        )
+        .join('')}</tbody></table>
+      <h2>Add an admin</h2>
+      <div class="card"><form class="inline" method="post" action="/admin/users">
+        <input name="name" placeholder="Full name" maxlength="60" required>
+        <input type="email" name="email" placeholder="Email" required>
+        <select name="role">${roleOptions('viewer')}</select>
+        <button>Create account</button></form>
+        <ul class="muted">${Object.keys(ROLES).map((k) => `<li><b>${ROLE_LABELS[k]}:</b> ${esc(ROLE_HELP[k])}</li>`).join('')}</ul>
+        <p class="muted">A temporary password is shown once after creating. Share it privately; they must change it when they first log in.</p>
+      </div>`,
+    });
+  });
+
+  // Shows a freshly generated password exactly once (never stored in plain text).
+  const showTempPassword = (res, user, password, heading) =>
+    page(res, {
+      title: heading,
+      active: '/admin/users',
+      body: `<h1>${esc(heading)}</h1><div class="card">
+        <p>Send these details to <b>${esc(user.name)}</b> privately (not in a group chat):</p>
+        <p>Login: <code>/admin</code><br>Email: <b>${esc(user.email)}</b><br>Temporary password: <b style="font-size:20px;letter-spacing:1px">${esc(password)}</b></p>
+        <p class="muted">This password is shown only now. They will be asked to change it when they log in.</p>
+        <p><a href="/admin/users">Back to admin accounts</a></p></div>`,
+    });
+
+  r.post('/users', requireRole('admin'), async (req, res) => {
+    const email = normEmail(req.body.email);
+    const name = String(req.body.name || '').trim();
+    const role = ROLES[req.body.role] ? req.body.role : 'viewer';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name) return res.redirect('/admin/users?err=' + encodeURIComponent('Enter a name and a valid email.'));
+    if (findAdminByEmail(email)) return res.redirect('/admin/users?err=' + encodeURIComponent('An account with that email already exists.'));
+    const password = generatePassword();
+    const user = await createAdmin({ email, name, role, password, mustChangePassword: true });
+    await audit(res.locals.user, 'created admin', user.email, ROLE_LABELS[role]);
+    showTempPassword(res, user, password, 'Account created');
+  });
+
+  r.get('/users/:id', requireRole('admin'), (req, res) => {
+    const u = db.get('admins', req.params.id);
+    if (!u) return res.status(404).send('Not found');
+    const isMe = u.id === res.locals.user.id;
+    const recent = db
+      .all('audit')
+      .filter((a) => a.actorId === u.id)
+      .slice(0, 15);
+    page(res, {
+      title: u.name,
+      active: '/admin/users',
+      body: `<p><a href="/admin/users">← Admin accounts</a></p><h1>${esc(u.name)}</h1>
+      <p class="muted">${esc(u.email)} · created ${esc(time(u.createdAt))} · last login ${u.lastLoginAt ? esc(time(u.lastLoginAt)) : 'never'}</p>
+      ${isMe ? '<div class="card">This is your account. Another admin must change your role or disable you, so the team can never lock itself out.</div>' : `
+      <div class="two">
+        <div class="card"><h2 style="margin-top:0">Role</h2>
+          <form class="inline" method="post" action="/admin/users/${esc(u.id)}/role"><select name="role">${roleOptions(u.role)}</select><button>Save role</button></form>
+          <p class="muted">${esc(ROLE_HELP[u.role])}</p></div>
+        <div class="card"><h2 style="margin-top:0">Access</h2>
+          <form class="inline" method="post" action="/admin/users/${esc(u.id)}/reset" onsubmit="return confirm('Reset this password? They will be logged out.')"><button class="plain">Reset password</button></form>
+          <p></p>
+          <form class="inline" method="post" action="/admin/users/${esc(u.id)}/${u.disabled ? 'enable' : 'disable'}">
+            <button class="${u.disabled ? '' : 'danger'}">${u.disabled ? 'Re-enable account' : 'Disable account'}</button></form>
+          <p class="muted">Disabling logs them out immediately. Their notes and history stay.</p></div>
+      </div>`}
+      <h2>Recent activity</h2>
+      ${recent.length ? auditTable(recent) : '<p class="muted">No activity yet.</p>'}`,
+    });
+  });
+
+  // Never allow the last active Admin to be demoted or disabled.
+  const wouldOrphan = (u, nextRole, nextDisabled) =>
+    u.role === 'admin' && !u.disabled && (nextRole !== 'admin' || nextDisabled) && activeAdminCount() <= 1;
+
+  async function changeUser(req, res, fn, action, detail) {
+    const u = db.get('admins', req.params.id);
+    if (!u) return void res.status(404).send('Not found');
+    const back = `/admin/users/${encodeURIComponent(u.id)}`;
+    if (u.id === res.locals.user.id) return void res.redirect(`${back}?err=${encodeURIComponent('You cannot change your own access.')}`);
+    const error = await fn(u);
+    if (error) return void res.redirect(`${back}?err=${encodeURIComponent(error)}`);
+    await audit(res.locals.user, action, u.email, detail?.(u) || '');
+    return back;
+  }
+
+  r.post('/users/:id/role', requireRole('admin'), async (req, res) => {
+    const role = req.body.role;
+    const back = await changeUser(
+      req,
+      res,
+      async (u) => {
+        if (!ROLES[role]) return 'Unknown role.';
+        if (wouldOrphan(u, role, u.disabled)) return 'There must always be at least one active Admin.';
+        await db.update('admins', u.id, (a) => {
+          a.role = role;
+          a.sessionVersion += 1;
+        });
+      },
+      'changed admin role',
+      () => ROLE_LABELS[role],
+    );
+    if (back) res.redirect(`${back}?ok=${encodeURIComponent('Role updated. They have been logged out to apply it.')}`);
+  });
+
+  for (const [path, disabled] of [['disable', true], ['enable', false]]) {
+    r.post(`/users/:id/${path}`, requireRole('admin'), async (req, res) => {
+      const back = await changeUser(
+        req,
+        res,
+        async (u) => {
+          if (wouldOrphan(u, u.role, disabled)) return 'There must always be at least one active Admin.';
+          await db.update('admins', u.id, (a) => {
+            a.disabled = disabled;
+            a.sessionVersion += 1;
+          });
+        },
+        disabled ? 'disabled admin' : 're-enabled admin',
+      );
+      if (back) res.redirect(`${back}?ok=${encodeURIComponent(disabled ? 'Account disabled.' : 'Account re-enabled.')}`);
+    });
+  }
+
+  r.post('/users/:id/reset', requireRole('admin'), async (req, res) => {
+    const password = generatePassword();
+    const passwordHash = await hashPassword(password);
+    const back = await changeUser(
+      req,
+      res,
+      async (u) => {
+        await db.update('admins', u.id, (a) => {
+          a.passwordHash = passwordHash;
+          a.mustChangePassword = true;
+          a.sessionVersion += 1;
+        });
+      },
+      'reset admin password',
+    );
+    if (back) showTempPassword(res, db.get('admins', req.params.id), password, 'Password reset');
+  });
+
+  // --- activity log (Admin role only) ---
+  function auditTable(rows) {
+    return `<table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Target</th><th>Detail</th></tr></thead><tbody>${rows
+      .map(
+        (a) => `<tr><td style="white-space:nowrap">${esc(time(a.createdAt))}</td><td>${esc(a.actor)}</td><td><b>${esc(a.action)}</b></td>
+        <td>${esc(a.target)}</td><td class="muted">${esc(a.detail)}</td></tr>`,
+      )
+      .join('')}</tbody></table>`;
+  }
+
+  r.get('/audit', requireRole('admin'), (req, res) => {
+    const who = String(req.query.who || '');
+    let rows = db.all('audit');
+    if (who) rows = rows.filter((a) => a.actorId === who);
+    const people = listAdmins();
+    page(res, {
+      title: 'Activity log',
+      active: '/admin/audit',
+      body: `<h1>Activity log</h1>
+      <form class="filters" method="get"><select name="who" onchange="this.form.submit()"><option value="">Everyone</option>
+        ${people.map((u) => `<option value="${esc(u.id)}" ${u.id === who ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
+        <span class="muted">Latest ${Math.min(rows.length, 500)} of ${rows.length} entries</span></form>
+      ${rows.length ? auditTable(rows.slice(0, 500)) : '<p class="muted">Nothing yet.</p>'}`,
     });
   });
 

@@ -8,8 +8,8 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const empty = { incidents: {}, rides: {}, reports: {} };
-let db = fs.existsSync(DB_FILE) ? { ...empty, ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) } : empty;
+const empty = () => ({ incidents: {}, rides: {}, reports: {}, admins: {}, audit: {}, meta: {} });
+let db = fs.existsSync(DB_FILE) ? { ...empty(), ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) } : empty();
 
 let writing = Promise.resolve();
 function persist() {
@@ -43,4 +43,9 @@ export async function update(table, id, fn) {
 /** All rows of a table, newest first. */
 export function all(table) {
   return Object.values(db[table]).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+export async function removeMany(table, ids) {
+  for (const id of ids) delete db[table][id];
+  await persist();
 }
