@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useT } from '@/i18n';
 import { colors } from '@/theme';
 
 const HOLD_MS = 1500;
 
 /** Press-and-hold so the alarm is fast but not triggered by a pocket tap. */
 export function HoldToSos({ onTrigger }: { onTrigger: () => void }) {
+  const t = useT();
   const progress = useRef(new Animated.Value(0)).current;
   const anim = useRef<Animated.CompositeAnimation | null>(null);
 
@@ -33,13 +35,13 @@ export function HoldToSos({ onTrigger }: { onTrigger: () => void }) {
         onPressIn={start}
         onPressOut={cancel}
         accessibilityRole="button"
-        accessibilityLabel="Hold to send SOS"
-        accessibilityHint="Press and hold for about two seconds to alert your emergency contacts"
+        accessibilityLabel={t('hold.a11yLabel')}
+        accessibilityHint={t('hold.a11yHint')}
         style={s.button}
       >
         <Animated.View style={[s.fill, { height: fill }]} />
         <Text style={s.big}>SOS</Text>
-        <Text style={s.small}>Hold to alert</Text>
+        <Text style={s.small}>{t('hold.small')}</Text>
       </Pressable>
     </View>
   );

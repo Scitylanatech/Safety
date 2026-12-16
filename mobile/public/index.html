@@ -30,6 +30,10 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="SafeNg" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <script>
+      // Chrome may offer "install" before the app's code loads: keep the offer for src/lib/install.ts.
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
+    </script>
   </head>
 
   <body>

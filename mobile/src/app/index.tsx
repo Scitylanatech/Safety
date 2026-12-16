@@ -1,14 +1,18 @@
 import { Redirect, router } from 'expo-router';
 import { Linking, Text, View } from 'react-native';
 import { HoldToSos } from '@/components/HoldToSos';
+import { InstallButton } from '@/components/InstallButton';
 import { ShareCard } from '@/components/ShareCard';
 import { Banner, Button, Card, H2, P, Screen } from '@/components/ui';
-import { MIN_CONTACTS, useApp } from '@/state/AppStore';
+import { useT } from '@/i18n';
+import { emergencyFor } from '@/lib/countries';
 import { situationLabel } from '@/lib/emergency';
 import { formatTime } from '@/lib/util';
+import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
 export default function Home() {
+  const t = useT();
   const { profile, contacts, ride, watch, incident } = useApp();
 
   // New here: the landing page first. Set up but missing something: straight back to setup.
@@ -18,71 +22,69 @@ export default function Home() {
   const rideActive = ride && !ride.endedAt;
   const watchActive = watch && !watch.endedAt;
   const watchOverdue = watchActive && !!watch.deadline && Date.now() > watch.deadline;
+  const emergency = emergencyFor(profile.country).general;
 
   return (
     <Screen>
       {incident && !incident.resolvedAt ? (
         <Card onPress={() => router.push('/sos')} style={{ backgroundColor: colors.redDark, borderColor: colors.red }}>
-          <H2>SOS is active</H2>
-          <P>Tap to return to the SOS screen.</P>
+          <H2>{t('home.sosActiveTitle')}</H2>
+          <P>{t('home.sosActiveBody')}</P>
         </Card>
       ) : null}
 
-      <P muted>Hi {profile.name.split(' ')[0]}. In danger, anywhere, any time? Hold the button.</P>
+      <P muted>{t('home.greeting', { name: profile.name.split(' ')[0] })}</P>
       <HoldToSos onTrigger={() => router.push({ pathname: '/sos', params: { trigger: 'button' } })} />
-      <P muted style={{ textAlign: 'center' }}>
-        For any emergency: kidnapping, assault, domestic violence, robbery. Alerts {contacts.length} contacts with your
-        location and the 3 nearest police stations, then records audio for them.
-      </P>
+      <P muted style={{ textAlign: 'center' }}>{t('home.sosHelp', { count: contacts.length })}</P>
 
-      <Text style={sectionLabel}>Safety watch · anytime</Text>
+      <Text style={sectionLabel}>{t('home.sectionWatch')}</Text>
       <Card onPress={() => router.push('/watch')} style={watchOverdue ? { borderColor: colors.red } : undefined}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <H2>{watchActive ? situationLabel(watch.situation) : 'Feeling unsafe?'}</H2>
-          {watchActive ? <Text style={{ color: watchOverdue ? colors.red : colors.mint, fontWeight: '700' }}>{watchOverdue ? '● Check in now' : '● On watch'}</Text> : null}
+          <H2>{watchActive ? situationLabel(t, watch.situation) : t('home.watchFeelingUnsafe')}</H2>
+          {watchActive ? (
+            <Text style={{ color: watchOverdue ? colors.red : colors.mint, fontWeight: '700' }}>{watchOverdue ? t('home.watchCheckNow') : t('home.watchOn')}</Text>
+          ) : null}
         </View>
         <P muted>
           {watchActive
-            ? `${watch.deadline ? `Check in by ${formatTime(watch.deadline)}` : 'No check-in timer'}${watch.listening ? ' · listening for code word' : ''}`
-            : 'Walking home, meeting someone new, a tense night at home: start a watch. Say your code word for help, and your contacts are texted if you miss a check-in.'}
+            ? `${watch.deadline ? t('home.watchCheckBy', { time: formatTime(watch.deadline) }) : t('home.watchNoTimer')}${watch.listening ? t('home.listening') : ''}`
+            : t('home.watchPitch')}
         </P>
-        {!watchActive ? <Button title="Start safety watch" variant="secondary" onPress={() => router.push('/watch')} style={{ marginTop: space(3) }} /> : null}
+        {!watchActive ? <Button title={t('home.startWatch')} variant="secondary" onPress={() => router.push('/watch')} style={{ marginTop: space(3) }} /> : null}
       </Card>
 
-      <Text style={sectionLabel}>Ride check · commute & trips</Text>
+      <Text style={sectionLabel}>{t('home.sectionRide')}</Text>
       <Card onPress={() => router.push('/ride')}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <H2>{rideActive ? 'On a ride' : 'Getting into a car?'}</H2>
-          {rideActive ? <Text style={{ color: colors.mint, fontWeight: '700' }}>● Active</Text> : null}
+          <H2>{rideActive ? t('home.rideOn') : t('home.rideGettingIn')}</H2>
+          {rideActive ? <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('common.active')}</Text> : null}
         </View>
         <P muted>
           {rideActive
-            ? `Started ${formatTime(ride.createdAt)}${ride.plate ? ` · ${ride.plate}` : ''}${ride.listening ? ' · listening for code word' : ''}`
-            : 'Photograph the car, plate and driver BEFORE you enter. It takes 30 seconds.'}
+            ? `${t('home.rideStarted', { time: formatTime(ride.createdAt) })}${ride.plate ? ` · ${ride.plate}` : ''}${ride.listening ? t('home.listening') : ''}`
+            : t('home.ridePitch')}
         </P>
-        {!rideActive ? <Button title="Start ride check" onPress={() => router.push('/ride/new')} style={{ marginTop: space(3) }} /> : null}
+        {!rideActive ? <Button title={t('home.startRide')} onPress={() => router.push('/ride/new')} style={{ marginTop: space(3) }} /> : null}
       </Card>
 
       <View style={{ flexDirection: 'row', gap: space(3) }}>
         <Card onPress={() => router.push('/report')} style={{ flex: 1 }}>
-          <H2>Report</H2>
-          <P muted>Crime with photos, audio & location</P>
+          <H2>{t('home.report')}</H2>
+          <P muted>{t('home.reportSub')}</P>
         </Card>
         <Card onPress={() => router.push('/contacts')} style={{ flex: 1 }}>
-          <H2>Contacts</H2>
-          <P muted>{contacts.length} SOS contacts</P>
+          <H2>{t('home.contacts')}</H2>
+          <P muted>{t('home.contactsCount', { count: contacts.length })}</P>
         </Card>
       </View>
 
+      <InstallButton card />
       <ShareCard />
 
-      <Button title="Call emergency 112" variant="ghost" onPress={() => Linking.openURL('tel:112')} />
-      <Button title="Settings" variant="ghost" onPress={() => router.push('/settings')} />
+      <Button title={t('home.callEmergency', { number: emergency })} variant="ghost" onPress={() => Linking.openURL(`tel:${emergency}`)} />
+      <Button title={t('home.settings')} variant="ghost" onPress={() => router.push('/settings')} />
 
-      <Banner tone="warn">
-        One-chance tip: check the plate matches the app, never enter a car with passengers you did not expect, and sit
-        near a door.
-      </Banner>
+      <Banner tone="warn">{t('home.tip')}</Banner>
     </Screen>
   );
 }

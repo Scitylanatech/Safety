@@ -5,6 +5,7 @@ import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { GenderPicker } from '@/components/GenderPicker';
 import { ShareCard } from '@/components/ShareCard';
+import { InstallButton } from '@/components/InstallButton';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
 import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
@@ -76,6 +77,7 @@ export default function Settings() {
 
       <Button title="Manage SOS contacts" variant="secondary" onPress={() => router.push('/contacts')} />
 
+      <InstallButton card />
       <ShareCard />
 
       <Card>

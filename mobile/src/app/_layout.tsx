@@ -3,8 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
+// Loaded at startup so the browser's one-time install event is never missed.
+import '@/lib/install';
 import { useCodeWordListener } from '@/hooks/useCodeWordListener';
 import { AppStoreProvider, useApp } from '@/state/AppStore';
+import { useT } from '@/i18n';
 import { colors } from '@/theme';
 
 /** While a ride or safety watch is active (and the user opted in), listen for the code word anywhere in the app. */
@@ -31,6 +34,7 @@ function BrandTitle() {
 
 function Root() {
   const { loaded } = useApp();
+  const t = useT();
   if (!loaded) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}>
@@ -53,16 +57,16 @@ function Root() {
       >
         <Stack.Screen name="index" options={{ title: 'SafeNg', headerTitle: () => <BrandTitle /> }} />
         <Stack.Screen name="welcome" options={{ headerShown: false }} />
-        <Stack.Screen name="onboarding" options={{ title: 'Set up SafeNg' }} />
-        <Stack.Screen name="contacts" options={{ title: 'SOS contacts' }} />
-        <Stack.Screen name="ride/index" options={{ title: 'Ride check' }} />
+        <Stack.Screen name="onboarding" options={{ title: t('nav.setup') }} />
+        <Stack.Screen name="contacts" options={{ title: t('nav.contacts') }} />
+        <Stack.Screen name="ride/index" options={{ title: t('nav.ride') }} />
         <Stack.Screen name="ride/new" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="watch" options={{ title: 'Safety watch' }} />
-        <Stack.Screen name="report" options={{ title: 'Report a crime' }} />
-        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="watch" options={{ title: t('nav.watch') }} />
+        <Stack.Screen name="report" options={{ title: t('nav.report') }} />
+        <Stack.Screen name="settings" options={{ title: t('nav.settings') }} />
         <Stack.Screen
           name="sos"
-          options={{ title: 'SOS active', headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark } }}
+          options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark } }}
         />
       </Stack>
     </>

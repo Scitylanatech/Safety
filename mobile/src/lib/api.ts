@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
-import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Report, Ride, Station, Watch } from './types';
+import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, Report, Ride, Station, Watch } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:4000')).replace(/\/$/, '');
@@ -59,6 +59,9 @@ export function startSos(payload: {
   rideId?: string;
   watchId?: string;
   gender?: Gender;
+  lang?: Lang;
+  country?: string;
+  emergency?: { general: string; police?: string };
 }) {
   return request<{ id: string; url: string; sent: number }>(
     '/api/sos',
@@ -82,7 +85,10 @@ export const resolveSos = (incidentId: string) => request(`/api/sos/${incidentId
 export const setSosType = (incidentId: string, type: EmergencyType) => request(`/api/sos/${incidentId}/type`, json({ type }));
 
 // ---------- safety watch ----------
-export const startWatchOnServer = (w: Watch, opts: { name: string; gender?: Gender; contacts: Contact[]; notify: boolean; location?: GeoPoint }) =>
+export const startWatchOnServer = (
+  w: Watch,
+  opts: { name: string; gender?: Gender; contacts: Contact[]; notify: boolean; location?: GeoPoint; lang?: Lang; country?: string; emergency?: { general: string; police?: string } },
+) =>
   request<{ id: string; notified: number; deadline: number | null }>(
     '/api/watch',
     json({
@@ -95,6 +101,9 @@ export const startWatchOnServer = (w: Watch, opts: { name: string; gender?: Gend
       deadline: w.deadline,
       notify: opts.notify,
       location: opts.location,
+      lang: opts.lang,
+      country: opts.country,
+      emergency: opts.emergency,
     }),
     12000,
   );

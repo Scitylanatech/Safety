@@ -47,6 +47,23 @@ export const en = {
   'stat.robbery.text': 'households were robbed at home in one year. Guns were used in more than half.',
   'stat.robbery.source': 'NBS, 2024',
 
+  // install the web app
+  'install.button': 'Install SafeNg app',
+  'install.title': 'Get the SafeNg app',
+  'install.body': 'Add SafeNg to your home screen so help is one tap away. It opens full screen like any app.',
+  'install.iosTitle': 'Install on iPhone',
+  'install.ios1': 'Tap the Share button ⬆︎ in Safari (at the bottom, or the top on iPad).',
+  'install.ios2': 'Scroll down and tap "Add to Home Screen".',
+  'install.ios3': 'Tap "Add". SafeNg appears on your home screen.',
+  'install.iosSafari': 'Use Safari. Other iPhone browsers may not offer "Add to Home Screen".',
+  'install.androidTitle': 'Install on Android',
+  'install.android1': 'Tap the ⋮ menu at the top right of Chrome.',
+  'install.android2': 'Tap "Install app" or "Add to Home screen".',
+  'install.android3': 'Tap "Install". SafeNg appears with your apps.',
+  'install.desktop': 'Open www.safeng.ai on your phone to install SafeNg there.',
+  'install.installed': 'Installed. Find SafeNg on your home screen.',
+  'install.hide': 'Hide steps',
+
   // share
   'share.title': 'Invite family & friends',
   'share.body': 'The more people around you use SafeNg, the safer everyone is.',

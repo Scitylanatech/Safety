@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { InstallButton } from '@/components/InstallButton';
 import { Button } from '@/components/ui';
 import { useT, type Key } from '@/i18n';
 import { colors, radius, space } from '@/theme';
@@ -97,6 +98,9 @@ export default function Welcome() {
           <FlashCards running={revealed} />
           <Button title={t('welcome.cta')} onPress={() => router.push('/onboarding')} style={{ marginTop: space(5) }} />
           <Text style={st.small}>{t('welcome.haveAccount')}</Text>
+          <View style={{ marginTop: space(4) }}>
+            <InstallButton />
+          </View>
           <Text style={st.sources}>{t('welcome.sources')}</Text>
         </Animated.View>
       </ScrollView>

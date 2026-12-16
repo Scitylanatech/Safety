@@ -4,7 +4,9 @@ import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-n
 import { Banner, Button, Card, Chip, Field, H2, P, Screen } from '@/components/ui';
 import { useSosRecorder } from '@/hooks/useSosRecorder';
 import { resolveSos, setSosType } from '@/lib/api';
-import { EMERGENCY_TYPES } from '@/lib/emergency';
+import { useLang, useT } from '@/i18n';
+import { emergencyFor } from '@/lib/countries';
+import { EMERGENCY_TYPES, emergencyHint, emergencyLabel } from '@/lib/emergency';
 import { buildSosText, openSmsComposer, raiseSos } from '@/lib/sos';
 import type { EmergencyType, Incident } from '@/lib/types';
 import { containsCodeWord, formatDuration, uid } from '@/lib/util';
@@ -16,6 +18,9 @@ let startingFor: string | null = null;
 
 export default function SosScreen() {
   const app = useApp();
+  const t = useT();
+  const lang = useLang();
+  const emergency = emergencyFor(app.profile.country);
   const { trigger } = useLocalSearchParams<{ trigger?: string }>();
   const { incident } = app;
   const [phase, setPhase] = useState<'alerting' | 'done'>(incident?.serverId || incident?.offline ? 'done' : 'alerting');
@@ -50,7 +55,18 @@ export default function SosScreen() {
     startingFor = placeholder.id;
     app.setIncident(placeholder);
     setPhase('alerting');
-    raiseSos({ name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, ride, watch, trigger: placeholder.trigger })
+    raiseSos({
+      name: app.profile.name,
+      gender: app.profile.gender,
+      contacts: app.contacts,
+      ride,
+      watch,
+      t,
+      lang,
+      country: app.profile.country,
+      emergency,
+      trigger: placeholder.trigger,
+    })
       .then((res) => {
         // Keep any type the person picked while the alert was sending.
         const { type: _t, typeSynced: _s, context: _c, ...rest } = res;
@@ -77,7 +93,7 @@ export default function SosScreen() {
   }, [incident?.serverId, incident?.type, incident?.typeSynced]);
 
   const pickType = (type: EmergencyType) => app.updateIncident({ type });
-  const typeInfo = EMERGENCY_TYPES.find((e) => e.key === incident?.type);
+
 
   // Don't let the Android back button dismiss an active SOS.
   useEffect(() => {
@@ -86,7 +102,7 @@ export default function SosScreen() {
   }, [active]);
 
   const confirmSafe = async () => {
-    if (!containsCodeWord(code, app.profile.codeWord)) return setCodeError('That is not your code word.');
+    if (!containsCodeWord(code, app.profile.codeWord)) return setCodeError(t('sos.wrongCode'));
     setResolving(true);
     if (incident?.serverId) await resolveSos(incident.serverId).catch(() => {});
     app.updateIncident({ resolvedAt: Date.now() });
@@ -101,7 +117,7 @@ export default function SosScreen() {
         style={{ flex: 1, backgroundColor: '#000' }}
         onPress={() => {
           const now = Date.now();
-          taps.current = [...taps.current.filter((t) => now - t < 800), now];
+          taps.current = [...taps.current.filter((x) => now - x < 800), now];
           if (taps.current.length >= 3) {
             taps.current = [];
             setHidden(false);
@@ -114,11 +130,11 @@ export default function SosScreen() {
   if (incident?.resolvedAt) {
     return (
       <Screen>
-        <Banner tone="success">You are marked safe. Your contacts have been told.</Banner>
-        <P muted>Recordings are kept on your phone{incident.serverId ? ' and on the SafeNg incident page' : ''}.</P>
-        {incident.url ? <P>Incident page: {incident.url}</P> : null}
+        <Banner tone="success">{t('sos.markedSafe')}</Banner>
+        <P muted>{incident.serverId ? t('sos.keptOnPhoneAndPage') : t('sos.keptOnPhone')}</P>
+        {incident.url ? <P>{t('sos.incidentPage', { url: incident.url })}</P> : null}
         <Button
-          title="Back to home"
+          title={t('sos.backHome')}
           onPress={() => {
             app.setIncident(undefined);
             router.replace('/');
@@ -128,30 +144,33 @@ export default function SosScreen() {
     );
   }
 
+  const station = incident?.stations.find((x) => x.phone);
+  const place = incident?.location
+    ? (incident.location.address ?? `${incident.location.lat.toFixed(4)}, ${incident.location.lng.toFixed(4)}`)
+    : '';
+
   return (
     <Screen>
       <Card style={{ backgroundColor: colors.redDark, borderColor: colors.red }}>
-        <H2>{phase === 'alerting' ? 'Sending SOS…' : incident?.offline ? 'SOS ready in your SMS app' : 'Help is being alerted'}</H2>
-        <P>{incident?.trigger === 'voice' ? 'Triggered by your code word.' : 'Stay calm. Keep the phone hidden if you can.'}</P>
+        <H2>{phase === 'alerting' ? t('sos.sending') : incident?.offline ? t('sos.readyInSms') : t('sos.alerting')}</H2>
+        <P>{incident?.trigger === 'voice' ? t('sos.byVoice') : t('sos.stayCalm')}</P>
       </Card>
 
       <Card style={{ gap: space(2) }}>
-        <Step done={!!incident?.location} pending={phase === 'alerting'} label={
-            incident?.location
-              ? `Location: ${incident.location.address ?? `${incident.location.lat.toFixed(4)}, ${incident.location.lng.toFixed(4)}`}`
-              : phase === 'alerting'
-                ? 'Getting your location'
-                : 'Location unavailable: turn on GPS'
-          } />
+        <Step
+          done={!!incident?.location}
+          pending={phase === 'alerting'}
+          label={incident?.location ? t('sos.location', { place }) : phase === 'alerting' ? t('sos.gettingLocation') : t('sos.noLocation')}
+        />
         <Step
           done={!!incident?.stations.length}
           pending={phase === 'alerting'}
           label={
             incident?.stations.length
-              ? `Nearest police: ${incident.stations.map((s) => `${s.name} (${s.distanceKm} km)`).join(', ')}`
+              ? t('sos.police', { list: incident.stations.map((x) => `${x.name} (${x.distanceKm} km)`).join(', ') })
               : phase === 'alerting'
-                ? 'Finding nearest police stations'
-                : 'No police stations found nearby: call 112'
+                ? t('sos.findingPolice')
+                : t('sos.noPolice', { number: emergency.general })
           }
         />
         <Step
@@ -159,10 +178,10 @@ export default function SosScreen() {
           pending={phase === 'alerting'}
           label={
             incident?.serverId
-              ? `${incident.contactsAlerted} of ${app.contacts.length} contacts texted`
+              ? t('sos.texted', { sent: incident.contactsAlerted, total: app.contacts.length })
               : incident?.offline
-                ? 'Server unreachable: press Send in your SMS app'
-                : 'Texting your contacts'
+                ? t('sos.serverDown')
+                : t('sos.texting')
           }
         />
         <Step
@@ -170,60 +189,59 @@ export default function SosScreen() {
           pending={rec.status === 'idle'}
           label={
             rec.status === 'denied'
-              ? 'Microphone permission denied: not recording'
-              : `Recording ${formatDuration(rec.elapsedMs)} · ${rec.chunksUploaded}/${rec.chunksRecorded} clips sent${rec.pendingUploads ? ` · ${rec.pendingUploads} waiting for network` : ''}`
+              ? t('sos.micDenied')
+              : t('sos.recording', { time: formatDuration(rec.elapsedMs), sent: rec.chunksUploaded, total: rec.chunksRecorded }) +
+                (rec.pendingUploads ? t('sos.waitingNetwork', { count: rec.pendingUploads }) : '')
           }
         />
       </Card>
 
       <Card style={{ gap: space(2) }}>
-        <H2>What's happening?</H2>
-        <P muted>Optional. Tap one so your contacts and the SafeNg team know how to help.</P>
+        <H2>{t('sos.whatTitle')}</H2>
+        <P muted>{t('sos.whatHelp')}</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {EMERGENCY_TYPES.map((e) => (
-            <Chip key={e.key} label={e.label} selected={incident?.type === e.key} onPress={() => pickType(e.key)} />
+          {EMERGENCY_TYPES.map((key) => (
+            <Chip key={key} label={emergencyLabel(t, key)} selected={incident?.type === key} onPress={() => pickType(key)} />
           ))}
         </View>
-        {typeInfo ? <P>{typeInfo.hint}</P> : null}
-        {incident?.type && incident.serverId && incident.type !== incident.typeSynced ? <P muted>Sending…</P> : null}
-        {incident?.type && incident.offline ? <P muted>Couldn't reach SafeNg. Your contacts only get the SMS.</P> : null}
+        {incident?.type ? <P>{emergencyHint(t, incident.type, emergency.general)}</P> : null}
+        {incident?.type && incident.serverId && incident.type !== incident.typeSynced ? <P muted>{t('sos.typeSending')}</P> : null}
+        {incident?.type && incident.offline ? <P muted>{t('sos.typeOffline')}</P> : null}
       </Card>
 
       {incident?.offline ? (
         <Button
-          title="Open SMS again"
+          title={t('sos.openSmsAgain')}
           variant="danger"
           onPress={() =>
             openSmsComposer(
               app.contacts.map((c) => c.phone),
-              buildSosText(app.profile.name, incident.location, incident.stations, incident.context === 'watch' ? app.watch : undefined),
+              buildSosText(t, app.profile.name, incident.location, incident.stations, emergency, incident.context === 'watch' ? app.watch : undefined),
             )
           }
         />
       ) : null}
 
       <View style={{ flexDirection: 'row', gap: space(3) }}>
-        <Button title="Call 112" variant="danger" onPress={() => Linking.openURL('tel:112')} style={{ flex: 1 }} />
-        <Button title="Call 199" variant="secondary" onPress={() => Linking.openURL('tel:199')} style={{ flex: 1 }} />
+        <Button title={t('common.call', { number: emergency.general })} variant="danger" onPress={() => Linking.openURL(`tel:${emergency.general}`)} style={{ flex: 1 }} />
+        {emergency.police && emergency.police !== emergency.general ? (
+          <Button title={t('common.call', { number: emergency.police })} variant="secondary" onPress={() => Linking.openURL(`tel:${emergency.police}`)} style={{ flex: 1 }} />
+        ) : null}
       </View>
-      {incident?.stations.find((s) => s.phone) ? (
-        <Button
-          title={`Call ${incident.stations.find((s) => s.phone)!.name}`}
-          variant="secondary"
-          onPress={() => Linking.openURL(`tel:${incident.stations.find((s) => s.phone)!.phone}`)}
-        />
+      {station ? (
+        <Button title={t('sos.callStation', { name: station.name })} variant="secondary" onPress={() => Linking.openURL(`tel:${station.phone}`)} />
       ) : null}
 
-      <Button title="Black out screen (keeps recording)" variant="ghost" onPress={() => setHidden(true)} />
-      <P muted style={{ textAlign: 'center' }}>Triple-tap the black screen to come back.</P>
+      <Button title={t('sos.blackout')} variant="ghost" onPress={() => setHidden(true)} />
+      <P muted style={{ textAlign: 'center' }}>{t('sos.blackoutHelp')}</P>
 
       {cancelling ? (
         <Card>
           <Field
-            label="Enter your code word to confirm you are safe"
+            label={t('sos.enterCode')}
             value={code}
-            onChangeText={(t) => {
-              setCode(t);
+            onChangeText={(v) => {
+              setCode(v);
               setCodeError(undefined);
             }}
             autoCapitalize="none"
@@ -231,10 +249,10 @@ export default function SosScreen() {
             secureTextEntry
             error={codeError}
           />
-          <Button title="I'm safe, stop SOS" variant="success" onPress={confirmSafe} loading={resolving} />
+          <Button title={t('sos.stop')} variant="success" onPress={confirmSafe} loading={resolving} />
         </Card>
       ) : (
-        <Button title="I'm safe" variant="ghost" onPress={() => setCancelling(true)} />
+        <Button title={t('sos.imSafe')} variant="ghost" onPress={() => setCancelling(true)} />
       )}
     </Screen>
   );

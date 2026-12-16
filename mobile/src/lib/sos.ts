@@ -4,19 +4,29 @@ import { Linking, Platform } from 'react-native';
 import { startSos } from './api';
 import { getFix, withAddress } from './location';
 import { stationsForSos } from './police';
+import type { T } from '@/i18n';
+import type { Emergency } from './countries';
 import { situationLabel } from './emergency';
-import type { Contact, Gender, GeoPoint, Incident, Ride, Station, Watch } from './types';
+import type { Contact, Gender, GeoPoint, Incident, Lang, Ride, Station, Watch } from './types';
 import { mapsLink, uid, withTimeout } from './util';
 
-export function buildSosText(name: string, location: GeoPoint | undefined, stations: Station[], watch?: Watch) {
-  const lines = [`SOS! ${name} needs help.`];
-  if (watch) lines.push(`On a safety watch (${situationLabel(watch.situation)}${watch.note ? `: ${watch.note}` : ''}).`);
-  if (location) lines.push(`Location: ${mapsLink(location)}${location.address ? ` (${location.address})` : ''}`);
+/** The SOS text, in the user's language. Sent from the phone's own SMS app when our server can't be reached. */
+export function buildSosText(
+  t: T,
+  name: string,
+  location: GeoPoint | undefined,
+  stations: Station[],
+  emergency: Emergency,
+  watch?: Watch,
+) {
+  const lines = [t('sms.sos', { name })];
+  if (watch) lines.push(t('sms.watch', { situation: `${situationLabel(t, watch.situation)}${watch.note ? `: ${watch.note}` : ''}` }));
+  if (location) lines.push(t('sms.location', { link: `${mapsLink(location)}${location.address ? ` (${location.address})` : ''}` }));
   if (stations.length) {
-    lines.push('Nearest police:');
+    lines.push(t('sms.police'));
     stations.forEach((s, i) => lines.push(`${i + 1}. ${s.name} ${s.distanceKm}km${s.phone ? ` ${s.phone}` : ''}`));
   }
-  lines.push('Emergency: 112');
+  lines.push(t('sms.emergency', { number: [emergency.general, emergency.police].filter(Boolean).join(' / ') }));
   return lines.join('\n');
 }
 
@@ -42,6 +52,10 @@ export async function raiseSos(opts: {
   /** Active safety watch, if any (ignored when on a ride). */
   watch?: Watch;
   gender?: Gender;
+  t: T;
+  lang: Lang;
+  country?: string;
+  emergency: Emergency;
   trigger: Incident['trigger'];
 }): Promise<Incident> {
   const watch = opts.ride ? undefined : opts.watch;
@@ -73,6 +87,9 @@ export async function raiseSos(opts: {
       stations,
       rideId: opts.ride?.serverId,
       watchId: watch?.serverId,
+      lang: opts.lang,
+      country: opts.country,
+      emergency: { general: opts.emergency.general, police: opts.emergency.police },
     }),
     10000,
   );
@@ -83,7 +100,8 @@ export async function raiseSos(opts: {
   // Fallback: no server. Let the user send the alert from their own SMS app.
   await openSmsComposer(
     opts.contacts.map((c) => c.phone),
-    buildSosText(opts.name, location, stations, watch) + (opts.ride?.shareUrl ? `\nCar photos: ${opts.ride.shareUrl}` : ''),
+    buildSosText(opts.t, opts.name, location, stations, opts.emergency, watch) +
+      (opts.ride?.shareUrl ? `\n${opts.t('sms.carPhotos', { url: opts.ride.shareUrl })}` : ''),
   ).catch(() => {});
   return { ...incident, offline: true };
 }

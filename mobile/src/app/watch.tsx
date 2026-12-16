@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Banner, Button, Card, Chip, Field, H2, P, Screen, Toggle } from '@/components/ui';
 import { checkInWatch, endWatchOnServer, startWatchOnServer } from '@/lib/api';
+import { useLang, useT, type T } from '@/i18n';
+import { emergencyFor } from '@/lib/countries';
 import { CHECKIN_OPTIONS, WATCH_SITUATIONS, checkinLabel, situationLabel } from '@/lib/emergency';
 import { getFix } from '@/lib/location';
 import type { Watch, WatchSituation } from '@/lib/types';
@@ -14,11 +16,19 @@ const GRACE_MIN = 5; // the server texts contacts this long after a missed check
 const deadlineFrom = (minutes: number) => (minutes > 0 ? Date.now() + minutes * 60_000 : undefined);
 
 /** "in 1 h 05 min", "in 4 min", "3 min ago" */
-function relative(t: number, now: number) {
-  const mins = Math.round((t - now) / 60_000);
+function relative(tr: T, at: number, now: number) {
+  const mins = Math.round((at - now) / 60_000);
   const abs = Math.abs(mins);
   const text = abs >= 60 ? `${Math.floor(abs / 60)} h ${String(abs % 60).padStart(2, '0')} min` : `${abs} min`;
-  return mins >= 0 ? `in ${text}` : `${text} ago`;
+  return mins >= 0 ? tr('watch.in', { t: text }) : tr('watch.ago', { t: text });
+}
+
+/** What the server needs to word and send alerts in the user's language and country. */
+function useServerExtras() {
+  const app = useApp();
+  const lang = useLang();
+  const e = emergencyFor(app.profile.country);
+  return { lang, country: app.profile.country, emergency: { general: e.general, police: e.police } };
 }
 
 export default function WatchScreen() {
@@ -30,6 +40,8 @@ export default function WatchScreen() {
 
 function StartWatch() {
   const app = useApp();
+  const t = useT();
+  const extras = useServerExtras();
   const [situation, setSituation] = useState<WatchSituation>('walking');
   const [note, setNote] = useState('');
   const [minutes, setMinutes] = useState(60);
@@ -52,7 +64,7 @@ function StartWatch() {
     app.setWatch(w);
     const location = await getFix({ fast: true, timeoutMs: 5000 }).catch(() => undefined);
     try {
-      const res = await startWatchOnServer(w, { name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, notify, location });
+      const res = await startWatchOnServer(w, { name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, notify, location, ...extras });
       app.updateWatch({ serverId: res.id, syncError: undefined }, w.id);
     } catch {
       app.updateWatch({ syncError: 'Could not reach SafeNg' }, w.id);
@@ -62,54 +74,51 @@ function StartWatch() {
 
   return (
     <Screen>
-      <P muted>
-        For anytime situations that aren't a ride: walking home, meeting someone new, a tense night at home. While a watch is
-        on, saying your code word raises an SOS. With a check-in timer, your contacts are texted if you don't check in.
-      </P>
+      <P muted>{t('watch.intro')}</P>
 
       <Card style={{ gap: space(2) }}>
-        <H2>What are you doing?</H2>
+        <H2>{t('watch.whatDoing')}</H2>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {WATCH_SITUATIONS.map((s) => (
-            <Chip key={s.key} label={s.label} selected={situation === s.key} onPress={() => setSituation(s.key)} />
+          {WATCH_SITUATIONS.map((key) => (
+            <Chip key={key} label={situationLabel(t, key)} selected={situation === key} onPress={() => setSituation(key)} />
           ))}
         </View>
         <Field
-          label="Details (optional)"
+          label={t('watch.details')}
           value={note}
           onChangeText={setNote}
-          placeholder="e.g. Meeting Tunde at Ikeja City Mall"
+          placeholder={t('watch.detailsPlaceholder')}
           maxLength={200}
-          hint="Shared with your contacts only if they are alerted, or if you text them below."
+          hint={t('watch.detailsHint')}
         />
       </Card>
 
       <Card style={{ gap: space(2) }}>
-        <H2>Check-in timer</H2>
+        <H2>{t('watch.timer')}</H2>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {CHECKIN_OPTIONS.map((m) => (
-            <Chip key={m} label={checkinLabel(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
+            <Chip key={m} label={checkinLabel(t, m)} selected={minutes === m} onPress={() => setMinutes(m)} />
           ))}
         </View>
         <P muted>
-          {minutes
-            ? `If you don't check in within ${checkinLabel(minutes)}, your contacts are texted ${GRACE_MIN} minutes later with your last known location. Checking in needs internet.`
-            : 'No automatic alert. You can still raise an SOS or say your code word.'}
+          {minutes ? t('watch.timerHelp', { time: checkinLabel(t, minutes), grace: GRACE_MIN }) : t('watch.noTimerHelp')}
         </P>
       </Card>
 
       <Card>
-        <Toggle label="Listen for my code word" hint="Keep SafeNg open. Saying the word raises an SOS." value={listening} onChange={setListening} />
-        <Toggle label="Text my contacts that I've started a watch" hint="Uses one SMS per contact." value={notify} onChange={setNotify} />
+        <Toggle label={t('watch.listen')} hint={t('watch.listenHint')} value={listening} onChange={setListening} />
+        <Toggle label={t('watch.notify')} hint={t('watch.notifyHint')} value={notify} onChange={setNotify} />
       </Card>
 
-      <Button title="Start safety watch" onPress={start} loading={busy} />
+      <Button title={t('watch.start')} onPress={start} loading={busy} />
     </Screen>
   );
 }
 
 function ActiveWatch({ watch }: { watch: Watch }) {
   const app = useApp();
+  const t = useT();
+  const extras = useServerExtras();
   const [now, setNow] = useState(Date.now());
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string>();
@@ -128,7 +137,7 @@ function ActiveWatch({ watch }: { watch: Watch }) {
   // Checking in and ending both need the code word, so someone else can't silence the alert.
   const codeOk = () => {
     if (containsCodeWord(code, app.profile.codeWord)) return true;
-    setCodeError('That is not your code word.');
+    setCodeError(t('sos.wrongCode'));
     return false;
   };
 
@@ -144,12 +153,9 @@ function ActiveWatch({ watch }: { watch: Watch }) {
       }
       app.updateWatch({ deadline, intervalMin: minutes, lastCheckInAt: Date.now() }, watch.id);
       setCode('');
-      setMsg({ tone: 'success', text: deadline ? `Checked in. Next check-in by ${formatTime(deadline)}.` : 'Checked in. Timer off.' });
+      setMsg({ tone: 'success', text: deadline ? t('watch.checkedIn', { time: formatTime(deadline) }) : t('watch.checkedInNoTimer') });
     } catch {
-      setMsg({
-        tone: 'danger',
-        text: `Couldn't reach SafeNg, so you are not checked in${alertAt ? ` and contacts may be texted at ${formatTime(alertAt)}` : ''}. Check your connection and try again.`,
-      });
+      setMsg({ tone: 'danger', text: alertAt ? t('watch.checkinFailedAt', { time: formatTime(alertAt) }) : t('watch.checkinFailed') });
     }
     setBusy(undefined);
   };
@@ -162,7 +168,7 @@ function ActiveWatch({ watch }: { watch: Watch }) {
         await endWatchOnServer(watch.serverId);
       } catch {
         setBusy(undefined);
-        return setMsg({ tone: 'danger', text: "Couldn't reach SafeNg to stop the timer. Check your connection and try again." });
+        return setMsg({ tone: 'danger', text: t('watch.endFailed') });
       }
     }
     app.updateWatch({ endedAt: Date.now(), endedBy: 'user' }, watch.id);
@@ -176,7 +182,7 @@ function ActiveWatch({ watch }: { watch: Watch }) {
     try {
       // The timer restarts from now with the same interval.
       const fresh = { ...watch, deadline: deadlineFrom(watch.intervalMin) };
-      const res = await startWatchOnServer(fresh, { name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, notify: false, location });
+      const res = await startWatchOnServer(fresh, { name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, notify: false, location, ...extras });
       app.updateWatch({ serverId: res.id, deadline: fresh.deadline, syncError: undefined }, watch.id);
     } catch {
       app.updateWatch({ syncError: 'Could not reach SafeNg' }, watch.id);
@@ -187,60 +193,57 @@ function ActiveWatch({ watch }: { watch: Watch }) {
   return (
     <Screen>
       {watch.syncError ? (
-        <Banner tone="warn">
-          SafeNg couldn't be reached, so your contacts will NOT be alerted if you miss a check-in. Code word listening still
-          works.
-        </Banner>
+        <Banner tone="warn">{t('watch.syncError')}</Banner>
       ) : null}
-      {watch.syncError ? <Button title="Try again" variant="secondary" onPress={retry} loading={busy === 'retry'} /> : null}
+      {watch.syncError ? <Button title={t('watch.tryAgain')} variant="secondary" onPress={retry} loading={busy === 'retry'} /> : null}
 
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <H2>{situationLabel(watch.situation)}</H2>
-          <Text style={{ color: colors.mint, fontWeight: '700' }}>● On watch</Text>
+          <H2>{situationLabel(t, watch.situation)}</H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('watch.onWatch')}</Text>
         </View>
         {watch.note ? <P>{watch.note}</P> : null}
         <P muted>
-          Started {formatTime(watch.createdAt)}
-          {watch.listening ? ' · listening for your code word' : ''}
+          {t('watch.started', { time: formatTime(watch.createdAt) })}
+          {watch.listening ? t('watch.listeningSuffix') : ''}
         </P>
       </Card>
 
       {watch.deadline ? (
         <Banner tone={overdue ? 'danger' : 'info'}>
           {overdue
-            ? `Check in now. Your contacts will be texted at ${formatTime(alertAt!)} (${relative(alertAt!, now)}).`
-            : `Check in by ${formatTime(watch.deadline)} (${relative(watch.deadline, now)}).`}
+            ? t('watch.overdue', { time: formatTime(alertAt!), rel: relative(t, alertAt!, now) })
+            : t('watch.checkBy', { time: formatTime(watch.deadline), rel: relative(t, watch.deadline, now) })}
         </Banner>
       ) : (
-        <Banner tone="info">No check-in timer. Say your code word or hold SOS if you need help.</Banner>
+        <Banner tone="info">{t('watch.noTimerBanner')}</Banner>
       )}
 
-      <Button title="Raise SOS now" variant="danger" onPress={() => router.push({ pathname: '/sos', params: { trigger: 'button' } })} />
+      <Button title={t('watch.raiseSos')} variant="danger" onPress={() => router.push({ pathname: '/sos', params: { trigger: 'button' } })} />
 
       <Card style={{ gap: space(2) }}>
-        <H2>I'm OK</H2>
-        <P muted>Next check-in:</P>
+        <H2>{t('watch.imOk')}</H2>
+        <P muted>{t('watch.nextCheckin')}</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
           {CHECKIN_OPTIONS.map((m) => (
-            <Chip key={m} label={checkinLabel(m)} selected={minutes === m} onPress={() => setMinutes(m)} />
+            <Chip key={m} label={checkinLabel(t, m)} selected={minutes === m} onPress={() => setMinutes(m)} />
           ))}
         </View>
         <Field
-          label="Your code word"
+          label={t('watch.codeWord')}
           value={code}
-          onChangeText={(t) => {
-            setCode(t);
+          onChangeText={(v) => {
+            setCode(v);
             setCodeError(undefined);
           }}
           autoCapitalize="none"
           autoCorrect={false}
           secureTextEntry
           error={codeError}
-          hint="Needed to check in or end the watch, so nobody else can stop the alert."
+          hint={t('watch.codeHint')}
         />
-        <Button title="Check in" onPress={checkIn} loading={busy === 'checkin'} disabled={!code} />
-        <Button title="End watch" variant="ghost" onPress={end} loading={busy === 'end'} disabled={!code} />
+        <Button title={t('watch.checkIn')} onPress={checkIn} loading={busy === 'checkin'} disabled={!code} />
+        <Button title={t('watch.end')} variant="ghost" onPress={end} loading={busy === 'end'} disabled={!code} />
         {msg ? <Banner tone={msg.tone}>{msg.text}</Banner> : null}
       </Card>
     </Screen>
