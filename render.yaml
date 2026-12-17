@@ -4,14 +4,20 @@ services:
   - type: web
     name: safeng
     runtime: node
-    plan: free
+    plan: starter           # paid: never sleeps
     region: frankfurt
     buildCommand: cd mobile && npm ci && npm run build:web && cd ../server && npm ci
     startCommand: cd server && node src/index.js
     healthCheckPath: /health
+    disk:                   # permanent storage: accounts, payments, uploads survive restarts
+      name: safeng-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: DATA_DIR
+        value: /var/data
       - key: ADMIN_EMAIL        # first admin login for /admin (you'll be asked when deploying)
         sync: false
       - key: ADMIN_PASSWORD     # 10+ characters; add more admins with roles inside the dashboard
