@@ -2,16 +2,15 @@
 // unguessable id in the URL is the access token, so never list or index these.
 
 import { iconLinks, markSvg } from './brand.js';
-import { EMERGENCY_TYPES, GENDERS, WATCH_SITUATIONS } from './emergency.js';
+import { pageFor } from './pageText.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const mapsUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
-const time = (t) => new Date(t).toLocaleString('en-NG', { timeZone: 'Africa/Lagos' });
 
-function layout(title, body, { refresh } = {}) {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+function layout(title, body, { refresh, lang = 'en' } = {}) {
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 ${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
@@ -36,74 +35,86 @@ ${iconLinks}
 </style></head><body><div class="brand">${markSvg(26)}safeng</div>${body}</body></html>`;
 }
 
-function photosHtml(photos = []) {
-  if (!photos.length) return '<p class="muted">No photos.</p>';
+function photosHtml(photos = [], { t, time }) {
+  if (!photos.length) return `<p class="muted">${esc(t('noPhotos'))}</p>`;
   return `<div class="grid">${photos
     .map(
       (p) => `<figure><a href="/media/${esc(p.file)}"><img src="/media/${esc(p.file)}" alt="${esc(p.label)}"></a>
-      <figcaption>${esc(p.label)} · ${esc(time(p.takenAt))}${p.location ? ` · <a href="${mapsUrl(p.location)}">map</a>` : ''}</figcaption></figure>`,
+      <figcaption>${esc(p.label)} · ${esc(time(p.takenAt))}${p.location ? ` · <a href="${mapsUrl(p.location)}">${esc(t('map'))}</a>` : ''}</figcaption></figure>`,
     )
     .join('')}</div>`;
 }
 
 export function incidentPage(inc, ride, watch) {
+  const tr = pageFor(inc);
+  const { t, time } = tr;
+  const name = esc(inc.name);
   const last = inc.locations[inc.locations.length - 1];
   const missed = inc.type === 'missed_checkin';
   const headline = inc.resolved
-    ? missed
-      ? `${esc(inc.name)} checked in and is safe (${esc(time(inc.resolvedAt))})`
-      : `${esc(inc.name)} marked themselves SAFE at ${esc(time(inc.resolvedAt))}`
-    : missed
-      ? `⚠️ ${esc(inc.name)} missed a safety check-in`
-      : `🚨 SOS from ${esc(inc.name)}`;
+    ? t(missed ? 'safeMissed' : 'safe', { name, time: esc(time(inc.resolvedAt)) })
+    : t(missed ? 'missed' : 'sos', { name });
+  const watchWhen = watch
+    ? [t('watchStarted', { time: time(watch.createdAt) }), watch.deadline && missed ? t('watchDue', { time: time(watch.deadline) }) : ''].filter(Boolean).join(', ')
+    : '';
   const facts = [
-    inc.type && !missed ? `<li><strong>What's happening:</strong> ${esc(EMERGENCY_TYPES[inc.type])}</li>` : '',
-    inc.gender && inc.gender !== 'unspecified' ? `<li><strong>Gender:</strong> ${esc(GENDERS[inc.gender])}</li>` : '',
-    watch ? `<li><strong>Safety watch:</strong> ${esc(WATCH_SITUATIONS[watch.situation] || 'Other')}${watch.note ? `: ${esc(watch.note)}` : ''} <span class="muted">(started ${esc(time(watch.createdAt))}${watch.deadline && missed ? `, check-in was due ${esc(time(watch.deadline))}` : ''})</span></li>` : '',
+    inc.type && !missed ? `<li><strong>${esc(t('happening'))}</strong> ${esc(t(`type.${inc.type}`))}</li>` : '',
+    inc.gender && inc.gender !== 'unspecified' ? `<li><strong>${esc(t('gender'))}</strong> ${esc(t(`gender.${inc.gender}`))}</li>` : '',
+    watch ? `<li><strong>${esc(t('watch'))}</strong> ${esc(t(`sit.${watch.situation}`))}${watch.note ? `: ${esc(watch.note)}` : ''} <span class="muted">(${esc(watchWhen)})</span></li>` : '',
   ].join('');
+  // The local emergency numbers the app sent; Nigeria's when the alert didn't say.
+  const numbers = inc.emergency ? [...new Set([inc.emergency, inc.emergencyPolice].filter(Boolean))] : ['112', '199'];
   const body = `
   <div class="banner ${inc.resolved ? 'ok' : ''}">${headline}</div>
   ${facts ? `<ul class="facts">${facts}</ul>` : ''}
-  <p class="muted">Started ${esc(time(inc.createdAt))}. This page refreshes every 15 seconds.</p>
+  <p class="muted">${esc(t('started', { time: time(inc.createdAt) }))}</p>
 
-  <section><h2>Last known location</h2>
-    ${last ? `<p>${esc(last.address || `${last.lat}, ${last.lng}`)}<br><span class="muted">Updated ${esc(time(last.at))}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}</span></p>
-    <a class="btn" href="${mapsUrl(last)}">Open in Google Maps</a>` : '<p class="muted">Location not available.</p>'}
+  <section><h2>${esc(t('lastLoc'))}</h2>
+    ${last ? `<p>${esc(last.address || `${last.lat}, ${last.lng}`)}<br><span class="muted">${esc(t('updated', { time: time(last.at) }))}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}</span></p>
+    <a class="btn" href="${mapsUrl(last)}">${esc(t('openMaps'))}</a>` : `<p class="muted">${esc(t('noLoc'))}</p>`}
   </section>
 
-  <section><h2>Nearest police stations</h2>
+  <section><h2>${esc(t('police'))}</h2>
     ${inc.stations?.length ? `<ol>${inc.stations
       .map((s) => `<li><strong>${esc(s.name)}</strong> · ${esc(s.distanceKm)} km<br>
-        ${s.phone ? `<a class="btn" href="tel:${esc(s.phone)}">Call ${esc(s.phone)}</a>` : ''}
-        <a class="btn" href="${mapsUrl(s)}">Directions</a></li>`)
-      .join('')}</ol>` : '<p class="muted">None found nearby.</p>'}
-    <p>Emergency lines: <a href="tel:112">112</a> · <a href="tel:199">199</a></p>
+        ${s.phone ? `<a class="btn" href="tel:${esc(s.phone)}">${esc(t('call', { phone: s.phone }))}</a>` : ''}
+        <a class="btn" href="${mapsUrl(s)}">${esc(t('directions'))}</a></li>`)
+      .join('')}</ol>` : `<p class="muted">${esc(t('noPolice'))}</p>`}
+    <p>${esc(t('lines'))} ${numbers.map((n) => `<a href="tel:${esc(n)}">${esc(n)}</a>`).join(' · ')}</p>
   </section>
 
-  ${missed && !inc.audio.length ? '' : `<section><h2>Audio recordings (${inc.audio.length})</h2>
+  ${missed && !inc.audio.length ? '' : `<section><h2>${esc(t('audio', { n: inc.audio.length }))}</h2>
     ${inc.audio.length ? `<ol>${inc.audio
       .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio></li>`)
-      .join('')}</ol>` : '<p class="muted">Waiting for the first recording…</p>'}
+      .join('')}</ol>` : `<p class="muted">${esc(t('waitingAudio'))}</p>`}
   </section>`}
 
-  ${ride ? `<section><h2>Vehicle photos taken before the ride</h2>
-    ${ride.plate ? `<p>Plate number: <strong>${esc(ride.plate)}</strong></p>` : ''}
+  ${ride ? `<section><h2>${esc(t('vehicle'))}</h2>
+    ${ride.plate ? `<p>${esc(t('plate'))} <strong>${esc(ride.plate)}</strong></p>` : ''}
     ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
-    ${photosHtml(ride.photos)}</section>` : ''}
+    ${photosHtml(ride.photos, tr)}</section>` : ''}
 
-  ${inc.locations.length > 1 ? `<section><h2>Location history</h2><ol>${inc.locations
+  ${inc.locations.length > 1 ? `<section><h2>${esc(t('history'))}</h2><ol>${inc.locations
     .slice()
     .reverse()
     .map((l) => `<li><a href="${mapsUrl(l)}">${esc(l.address || `${l.lat}, ${l.lng}`)}</a> <span class="muted">${esc(time(l.at))}</span></li>`)
     .join('')}</ol></section>` : ''}`;
-  return layout(`${missed ? 'Missed check-in' : 'SOS'}: ${inc.name}`, body, { refresh: inc.resolved ? undefined : 15 });
+  return layout(t(missed ? 'titleMissed' : 'titleSos', { name: inc.name }), body, { refresh: inc.resolved ? undefined : 15, lang: tr.lang });
 }
 
 export function ridePage(ride) {
-  const body = `<h1>${esc(ride.name)} is on a ride</h1>
-  <p class="muted">Shared ${esc(time(ride.createdAt))}${ride.startLocation ? ` from <a href="${mapsUrl(ride.startLocation)}">${esc(ride.startLocation.address || 'this location')}</a>` : ''}.</p>
-  ${ride.plate ? `<p>Plate number: <strong>${esc(ride.plate)}</strong></p>` : ''}
+  const tr = pageFor(ride);
+  const { t, time } = tr;
+  const from = ride.startLocation
+    ? t('sharedFrom', {
+        time: esc(time(ride.createdAt)),
+        place: `<a href="${mapsUrl(ride.startLocation)}">${esc(ride.startLocation.address || t('thisLocation'))}</a>`,
+      })
+    : esc(t('shared', { time: time(ride.createdAt) }));
+  const body = `<h1>${esc(t('onRide', { name: ride.name }))}</h1>
+  <p class="muted">${from}</p>
+  ${ride.plate ? `<p>${esc(t('plate'))} <strong>${esc(ride.plate)}</strong></p>` : ''}
   ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
-  ${photosHtml(ride.photos)}`;
-  return layout(`Ride: ${ride.name}`, body);
+  ${photosHtml(ride.photos, tr)}`;
+  return layout(t('titleRide', { name: ride.name }), body, { lang: tr.lang });
 }

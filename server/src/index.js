@@ -144,7 +144,12 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
 // ---------- SOS ----------
 const mapLink = (l) => `https://maps.google.com/?q=${l.lat},${l.lng}`;
 /** Language, time zone and local emergency number the app sent, kept with the alert for later texts. */
-const smsPrefs = (b) => ({ lang: cleanLang(b?.lang), tz: cleanTz(b?.tz), emergency: cleanEmergency(b?.emergency) });
+const smsPrefs = (b) => ({
+  lang: cleanLang(b?.lang),
+  tz: cleanTz(b?.tz),
+  emergency: cleanEmergency(b?.emergency),
+  emergencyPolice: cleanEmergency({ general: b?.emergency?.police }),
+});
 
 function sosMessage(inc, url) {
   const { t, situation, emergency } = smsFor(inc);
@@ -387,6 +392,7 @@ async function checkWatches() {
         lang: w.lang,
         tz: w.tz,
         emergency: w.emergency,
+        emergencyPolice: w.emergencyPolice,
         type: 'missed_checkin',
         context: 'watch',
         watchId: w.id,
