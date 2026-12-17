@@ -7,13 +7,14 @@ import fs from 'node:fs';
 import * as db from './db.js';
 import { UPLOAD_DIR } from './db.js';
 import { sendSms } from './sms.js';
+import { cleanEmergency, cleanLang, cleanTz, smsFor } from './smsText.js';
 import { incidentPage, ridePage } from './pages.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
 import { isPaid, SHORT_CHECKIN_MS } from './plans.js';
 import { PUBLIC_BASE } from './brand.js';
-import { EMERGENCY_TYPES, WATCH_SITUATIONS, cleanGender, cleanSituation, cleanType } from './emergency.js';
+import { EMERGENCY_TYPES, cleanGender, cleanSituation, cleanType } from './emergency.js';
 
 const PORT = Number(process.env.PORT || 4000);
 // The address contacts open from their SMS. Must be reachable from the internet in production.
@@ -114,6 +115,8 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
     name: cleanText(meta.name, 60) || 'A SafeNg user',
     userId: knownUserId(meta.userId),
     plate: cleanText(meta.plate, 20),
+    lang: cleanLang(meta.lang),
+    tz: cleanTz(meta.tz),
     notes: cleanText(meta.notes, 300),
     startLocation: parseLocation(meta.location),
     createdAt: Date.now(),
@@ -129,30 +132,33 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
   let notified = 0;
   if (meta.notify) {
     const phones = (Array.isArray(meta.contacts) ? meta.contacts : []).map((c) => c?.phone).filter(isPhone).slice(0, MAX_CONTACTS);
-    const text = [`${ride.name} is entering a vehicle${ride.plate ? ` (plate ${ride.plate})` : ''}.`];
-    if (ride.startLocation) text.push(`From: https://maps.google.com/?q=${ride.startLocation.lat},${ride.startLocation.lng}`);
-    text.push(`Car & driver photos: ${url}`);
+    const { t } = smsFor(ride);
+    const text = [ride.plate ? t('ridePlate', { name: ride.name, plate: ride.plate }) : t('ride', { name: ride.name })];
+    if (ride.startLocation) text.push(t('from', { link: mapLink(ride.startLocation) }));
+    text.push(t('carPhotos', { url }));
     notified = await sendSms(phones, text.join('\n'));
   }
   res.json({ id, url, notified });
 });
 
 // ---------- SOS ----------
-const clock = (t) => new Date(t).toLocaleTimeString('en-NG', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit' });
-const watchLine = (w) => `${WATCH_SITUATIONS[w.situation] || 'Safety watch'}${w.note ? `: ${w.note}` : ''}`;
+const mapLink = (l) => `https://maps.google.com/?q=${l.lat},${l.lng}`;
+/** Language, time zone and local emergency number the app sent, kept with the alert for later texts. */
+const smsPrefs = (b) => ({ lang: cleanLang(b?.lang), tz: cleanTz(b?.tz), emergency: cleanEmergency(b?.emergency) });
 
 function sosMessage(inc, url) {
+  const { t, situation, emergency } = smsFor(inc);
   const loc = inc.locations[0];
-  const lines = [`SOS! ${inc.name} needs help${inc.context === 'ride' ? ' during a ride' : ''}.`];
+  const lines = [t(inc.context === 'ride' ? 'sosRide' : 'sos', { name: inc.name })];
   const watch = inc.watchId && db.get('watches', inc.watchId);
-  if (watch) lines.push(`On a safety watch (${watchLine(watch)}).`);
-  if (loc) lines.push(`Location: https://maps.google.com/?q=${loc.lat},${loc.lng}${loc.address ? ` (${loc.address})` : ''}`);
+  if (watch) lines.push(t('watchOn', { situation: situation(watch) }));
+  if (loc) lines.push(t('location', { link: `${mapLink(loc)}${loc.address ? ` (${loc.address})` : ''}` }));
   if (inc.stations?.length) {
-    lines.push('Nearest police:');
+    lines.push(t('police'));
     inc.stations.forEach((s, i) => lines.push(`${i + 1}. ${s.name} ${s.distanceKm}km${s.phone ? ` ${s.phone}` : ''}`));
   }
-  lines.push(`Live audio & updates: ${url}`);
-  lines.push('Emergency: 112');
+  lines.push(t('live', { url }));
+  lines.push(t('emergency', { number: emergency }));
   return lines.join('\n');
 }
 
@@ -178,6 +184,7 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
     id,
     name: cleanText(name, 60) || 'A SafeNg user',
     gender: cleanGender(gender),
+    ...smsPrefs(req.body),
     type: cleanType(type) || (ride ? 'one_chance' : undefined),
     context: ride ? 'ride' : watch ? 'watch' : 'anytime',
     phones,
@@ -242,7 +249,7 @@ app.post('/api/sos/:id/resolve', async (req, res) => {
     i.resolvedAt = Date.now();
   });
   if (!inc) return res.status(404).json({ error: 'Not found' });
-  await sendSms(inc.phones, `${inc.name} has marked themselves SAFE. Thank you for looking out for them. ${publicUrl(req)}/i/${inc.id}`);
+  await sendSms(inc.phones, smsFor(inc).t('safe', { name: inc.name, url: `${publicUrl(req)}/i/${inc.id}` }));
   res.json({ ok: true });
 });
 
@@ -297,6 +304,7 @@ app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
     id,
     name: cleanText(b.name, 60) || 'A SafeNg user',
     gender: cleanGender(b.gender),
+    ...smsPrefs(b),
     userId: knownUserId(b.userId),
     phones,
     contacts: contactList,
@@ -310,9 +318,10 @@ app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
   });
   let notified = 0;
   if (b.notify) {
-    const lines = [`${w.name} started a SafeNg safety watch (${watchLine(w)}).`];
-    if (loc) lines.push(`Location: https://maps.google.com/?q=${loc.lat},${loc.lng}`);
-    if (w.deadline) lines.push(`If they don't check in by ${clock(w.deadline)}, SafeNg will text you again.`);
+    const { t, time, situation } = smsFor(w);
+    const lines = [t('watchStart', { name: w.name, situation: situation(w) })];
+    if (loc) lines.push(t('location', { link: mapLink(loc) }));
+    if (w.deadline) lines.push(t('watchDeadline', { time: time(w.deadline) }));
     notified = await sendSms(phones, lines.join('\n'));
   }
   res.json({ id, notified, deadline: w.deadline });
@@ -353,7 +362,7 @@ async function clearMissedAlert(w, req) {
   });
   if (!inc || inc.resolved) return;
   await db.update('incidents', inc.id, (i) => void Object.assign(i, { resolved: true, resolvedAt: Date.now() }));
-  await sendSms(inc.phones, `${inc.name} has now checked in on SafeNg and says they are safe. ${publicUrl(req)}/i/${inc.id}`);
+  await sendSms(inc.phones, smsFor(inc).t('checkedIn', { name: inc.name, url: `${publicUrl(req)}/i/${inc.id}` }));
 }
 
 // Every 30 s: alert contacts for any watch whose check-in time (plus grace) has passed.
@@ -375,6 +384,9 @@ async function checkWatches() {
         id,
         name: w.name,
         gender: w.gender,
+        lang: w.lang,
+        tz: w.tz,
+        emergency: w.emergency,
         type: 'missed_checkin',
         context: 'watch',
         watchId: w.id,
@@ -387,14 +399,15 @@ async function checkWatches() {
         createdAt: Date.now(),
         resolved: false,
       });
+      const { t, time, situation, emergency } = smsFor(w);
       const lines = [
-        `SafeNg alert: ${w.name} did not check in by ${clock(w.deadline)}.`,
-        `They started a safety watch at ${clock(w.createdAt)} (${watchLine(w)}).`,
+        t('missed', { name: w.name, time: time(w.deadline) }),
+        t('missedStarted', { time: time(w.createdAt), situation: situation(w) }),
       ];
-      if (last) lines.push(`Last known location (${clock(last.at)}): https://maps.google.com/?q=${last.lat},${last.lng}`);
-      lines.push('Please try to reach them now.');
-      lines.push(`Details: ${PUBLIC_BASE || w.baseUrl}/i/${id}`);
-      lines.push('Emergency: 112');
+      if (last) lines.push(t('lastLoc', { time: time(last.at), link: mapLink(last) }));
+      lines.push(t('reachNow'));
+      lines.push(t('details', { url: `${PUBLIC_BASE || w.baseUrl}/i/${id}` }));
+      lines.push(t('emergency', { number: emergency }));
       await sendSms(inc.phones, lines.join('\n'));
       console.log(`[watch] missed check-in alert for watch ${w.id} -> incident ${id}`);
     }

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
+import { getLang } from '@/i18n/locale';
 import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, PlanInfo, Report, Ride, Station, Watch } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
@@ -32,6 +33,15 @@ const json = (body: unknown): RequestInit => ({
 
 const photoName = (i: number) => `photo-${i}.jpg`;
 
+/** The phone's time zone, so times in alert texts are the user's local time. */
+const timeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 export async function uploadRide(ride: Ride, name: string, contacts: Contact[], notify: boolean) {
   const form = new FormData();
   form.append(
@@ -42,6 +52,8 @@ export async function uploadRide(ride: Ride, name: string, contacts: Contact[], 
       notes: ride.notes,
       location: ride.startLocation,
       notify,
+      lang: getLang(),
+      tz: timeZone(),
       userId: apiUserId,
       contacts: notify ? contacts.map((c) => ({ phone: c.phone })) : [],
       photos: ride.photos.map((p) => ({ label: p.label, takenAt: p.takenAt, location: p.location })),
@@ -65,7 +77,7 @@ export function startSos(payload: {
 }) {
   return request<{ id: string; url: string; sent: number }>(
     '/api/sos',
-    json({ ...payload, userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, relation: c.relation })) }),
+    json({ ...payload, tz: timeZone(), userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, relation: c.relation })) }),
     10000,
   );
 }
@@ -104,6 +116,7 @@ export const startWatchOnServer = (
       lang: opts.lang,
       country: opts.country,
       emergency: opts.emergency,
+      tz: timeZone(),
     }),
     12000,
   );
