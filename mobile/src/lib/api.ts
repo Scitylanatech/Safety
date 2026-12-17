@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
-import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, Report, Ride, Station, Watch } from './types';
+import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, PlanInfo, Report, Ride, Station, Watch } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:4000')).replace(/\/$/, '');
@@ -136,7 +136,18 @@ export async function submitReport(r: Report, name: string) {
 }
 
 // ---------- app users & Google sign-in ----------
-type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile } };
+type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile; plan?: PlanInfo } };
+/** The account fields to store from a register / sign-in / sign-out answer. */
+export const accountFrom = (r: UserResponse) => ({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google, plan: r.user.plan });
+
+export type PaymentInfo = {
+  prices: { silver: number; gold: number };
+  currency: string;
+  bank: { bank: string; accountName: string; accountNumber: string } | null;
+  whatsapp: string | null;
+  email: string;
+};
+export const getPaymentInfo = () => request<PaymentInfo>('/api/plans', { method: 'GET' }, 8000);
 export type SignInResult = UserResponse & { backup: Backup | null };
 
 export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);

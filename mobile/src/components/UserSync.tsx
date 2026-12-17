@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
-import { registerUser, saveBackup, setApiUser } from '@/lib/api';
+import { accountFrom, registerUser, saveBackup, setApiUser } from '@/lib/api';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 
 /**
@@ -31,7 +31,7 @@ export function UserSync() {
       contactsCount: contacts.length,
       appVersion: Constants.expoConfig?.version,
     })
-      .then((r) => app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google }))
+      .then((r) => app.setAccount(accountFrom(r)))
       .catch(() => {
         registered.current = null; // offline: try again on the next change
       });

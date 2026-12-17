@@ -11,6 +11,7 @@ import { incidentPage, ridePage } from './pages.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
+import { isPaid, SHORT_CHECKIN_MS } from './plans.js';
 import { PUBLIC_BASE } from './brand.js';
 import { EMERGENCY_TYPES, WATCH_SITUATIONS, cleanGender, cleanSituation, cleanType } from './emergency.js';
 
@@ -277,6 +278,11 @@ app.post(
 // The server keeps the timer, so contacts are alerted even if the phone is taken or switched off.
 const WATCH_GRACE = Number(process.env.WATCH_GRACE_MS) || 5 * 60_000; // contacts are texted this long after a missed check-in
 const MAX_WATCH = 24 * 60 * 60_000;
+// 5 and 10 minute check-ins are a paid feature (Silver and Gold). A few minutes of slack because the
+// app computes the deadline when the button is tapped, so a 30 minute timer arrives as 29-and-a-bit.
+const needsPaidPlan = (deadline) => deadline && deadline - Date.now() < SHORT_CHECKIN_MS - 3 * 60_000;
+const planRefusal = (res) =>
+  res.status(402).json({ error: 'plan_required', message: '5 and 10 minute check-ins need a Silver or Gold plan.' });
 const cleanDeadline = (d) => (Number.isFinite(+d) && +d > Date.now() && +d < Date.now() + MAX_WATCH ? Math.round(+d) : null);
 
 app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
@@ -284,6 +290,7 @@ app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
   const contactList = parseContacts(b.contacts);
   const phones = contactList.map((c) => c.phone);
   if (!phones.length) return res.status(400).json({ error: 'At least one valid contact phone is required' });
+  if (needsPaidPlan(cleanDeadline(b.deadline)) && !isPaid(db.get('users', knownUserId(b.userId)))) return planRefusal(res);
   const id = newId();
   const loc = parseLocation(b.location);
   const w = await db.put('watches', id, {
@@ -317,6 +324,7 @@ app.post('/api/watch/:id/checkin', rateLimit(120, 60 * 60_000), async (req, res)
   if (!w || w.endedAt) return res.status(404).json({ error: 'Watch not found or already ended' });
   const loc = parseLocation(req.body?.location);
   const deadline = cleanDeadline(req.body?.deadline);
+  if (needsPaidPlan(deadline) && !isPaid(db.get('users', w.userId))) return planRefusal(res);
   await db.update('watches', w.id, (x) => {
     x.checkIns.push(Date.now());
     if (loc) x.locations.push(loc);

@@ -78,6 +78,7 @@ function Root() {
         <Stack.Screen name="report" options={{ title: t('nav.report') }} />
         <Stack.Screen name="settings" options={{ title: t('nav.settings') }} />
         <Stack.Screen name="voice" options={{ title: t('nav.voice') }} />
+        <Stack.Screen name="plans" options={{ title: t('nav.plans') }} />
         <Stack.Screen
           name="sos"
           options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark } }}

@@ -48,6 +48,37 @@ Open **`/admin`** on the server: **https://safeng.ai/admin**.
 - **Changing access:** changing someone's role, disabling them or resetting their password logs them out immediately. You can't change your own access, and the last active Admin can't be removed.
 - **Passwords:** stored as scrypt hashes. Sessions last 12 hours, or 30 days with "Remember me" (still ended at once by a role change, disabling or password reset); 5 failed logins lock an IP or email for 15 minutes.
 
+## Plans and payments
+
+Three monthly plans. The SOS button is free for everyone.
+
+| Plan | Price | Includes |
+| --- | --- | --- |
+| Free | ₦0 | SOS button, 3 SOS contacts, ride check, crime reports, safety watch with 30 min to 4 h check-ins, voice alert |
+| Silver | ₦2,000 / month | Everything in Free, 5 and 10 minute check-ins, up to 5 SOS contacts, SOS audio kept 90 days |
+| Gold | ₦5,000 / month | Everything in Silver, priority follow-up by the SafeNg team during an SOS, covers up to 3 family members |
+
+Payment is manual for now:
+
+1. In the app, **Settings → Plan** shows the bank details and the person's **payment code** (e.g. `SG3LQ9M4`). They pay by bank transfer with the code in the description and send the receipt.
+2. An Admin opens **App users**, searches the code, and uses **Record a payment** (plan, months, amount, bank reference). Paying again for the same plan extends it; a different plan starts today. **End plan now** returns someone to Free.
+3. For Gold, add family members on the payer's page by their payment codes.
+4. **Payments** lists every payment with totals for this month and all time, and plans ending within 7 days. Everything is in the Activity log.
+
+The server refuses 5 and 10 minute check-ins for users without Silver or Gold. A Silver or Gold badge appears next to a paying user's SOS so the team can prioritise Gold.
+
+Set these on Render to show bank details in the app (otherwise it says to contact you):
+
+| Variable | Example |
+| --- | --- |
+| `PAY_BANK_NAME` | `GTBank` |
+| `PAY_ACCOUNT_NUMBER` | `0123456789` |
+| `PAY_ACCOUNT_NAME` | `Scitylana Limited` (default) |
+| `PAY_WHATSAPP` | `+2348012345678` (where people send receipts; optional) |
+| `CONTACT_EMAIL` | `info@scitylanalimited.com` (default) |
+
+Not enforced yet: deleting Free users' SOS audio after a shorter time (all recordings are kept for now).
+
 ## Sending verification emails
 
 Codes are 6 digits and expire after 10 minutes. Each is single-use, works only on the device that asked for it, and is burned after 5 wrong tries. A code can be resent after 60 seconds, with at most 5 per email per hour. Codes are stored only as hashes.

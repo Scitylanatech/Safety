@@ -116,6 +116,19 @@ export type Account = {
   email?: string;
   google?: GoogleProfile;
   backupAt?: number;
+  /** The plan, as the server last reported it. */
+  plan?: PlanInfo;
+};
+
+export type PlanKey = 'free' | 'silver' | 'gold';
+export type PlanInfo = {
+  plan: PlanKey;
+  /** When the paid plan ends (ms). */
+  until: number | null;
+  /** Covered by a family member's Gold plan. */
+  family: boolean;
+  /** Quoted in the bank transfer so admins can match the payment. */
+  payCode: string | null;
 };
 
 export type Backup = { name: string; gender?: Gender; contacts: { name: string; phone: string; relation?: string }[]; at: number };

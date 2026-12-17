@@ -29,6 +29,7 @@ import {
   verifyPassword,
 } from './adminAuth.js';
 import { listAppUsers } from './users.js';
+import { FAMILY_EXTRA, MONTH, PLANS, PLAN_KEYS, findByPayCode, planOf } from './plans.js';
 
 export const REPORT_STATUSES = {
   new: 'New',
@@ -51,6 +52,11 @@ const ago = (t) => {
 const mapsUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
 const place = (l) => (l ? esc(l.address || `${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}`) : '<span class="muted">Unknown</span>');
 const DAY = 24 * 60 * 60_000;
+/** Start of the current month in Lagos time. */
+function monthStart() {
+  const lagos = new Date(Date.now() + 60 * 60_000); // UTC+1, no daylight saving
+  return Date.UTC(lagos.getUTCFullYear(), lagos.getUTCMonth(), 1) - 60 * 60_000;
+}
 const reportStatus = (r) => r.status || 'new';
 const lastLoc = (i) => i.locations?.[i.locations.length - 1];
 
@@ -77,6 +83,26 @@ const maskPhone = (p) => String(p).replace(/^(\+?\d{4})\d+(\d{4})$/, '$1••�
 const maskEmail = (e) => String(e).replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
 const PLATFORM_LABELS = { android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' };
 
+const naira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
+/** Plan badge, with "until" when paid. Family cover shows as Gold (family). */
+function planBadge(u, withDate = false) {
+  const p = planOf(u);
+  if (p.plan === 'free') return '<span class="badge">Free</span>';
+  const cls = p.plan === 'gold' ? 'b-amber' : 'b-blue';
+  const until = withDate && p.until ? ` <span class="muted">until ${esc(new Date(p.until).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium' }))}</span>` : '';
+  return `<span class="badge ${cls}">${PLANS[p.plan].name}${p.via ? ' (family)' : ''}</span>${until}`;
+}
+/** Silver/Gold badge for an SOS from a paying user (Gold = priority team follow-up); nothing for Free. */
+function paidBadge(userId) {
+  const u = userId && db.get('users', userId);
+  return u && planOf(u).plan !== 'free' ? planBadge(u) : '';
+}
+/** Every recorded payment, newest first, with the user it belongs to. */
+const allPayments = () =>
+  listAppUsers()
+    .flatMap((u) => (u.payments || []).map((p) => ({ ...p, user: u })))
+    .sort((a, b) => b.at - a.at);
+
 // ---------- layout ----------
 const NAV = [
   ['/admin', 'Overview', 'viewer'],
@@ -84,6 +110,7 @@ const NAV = [
   ['/admin/reports', 'Crime reports', 'viewer'],
   ['/admin/app-users', 'App users', 'viewer'],
   ['/admin/rides', 'Rides', 'viewer'],
+  ['/admin/payments', 'Payments', 'responder'],
   ['/admin/map', 'Hotspot map', 'viewer'],
   ['/admin/users', 'Admins', 'admin'],
   ['/admin/audit', 'Activity log', 'admin'],
@@ -373,6 +400,12 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         <div class="stat"><span class="muted">New · last 24 h</span><b>${newToday}</b></div>
         <div class="stat"><span class="muted">Verified email</span><b>${verifiedUsers}</b></div>
       </div>
+      <h2>Plans</h2>
+      <div class="stats">
+        <a class="stat" href="/admin/app-users?filter=silver" style="color:inherit;text-decoration:none"><span class="muted">Silver (₦2,000)</span><b>${users.filter((u) => planOf(u).plan === 'silver').length}</b></a>
+        <a class="stat" href="/admin/app-users?filter=gold" style="color:inherit;text-decoration:none"><span class="muted">Gold (₦5,000)</span><b>${users.filter((u) => planOf(u).plan === 'gold').length}</b></a>
+        <a class="stat" href="/admin/payments" style="color:inherit;text-decoration:none"><span class="muted">Paid · this month</span><b>${naira(allPayments().filter((p) => p.at >= monthStart()).reduce((n, p) => n + p.amount, 0))}</b></a>
+      </div>
       <h2>🚨 Active SOS (${active.length})</h2>
       ${active.length ? incidentTable(active) : '<p class="muted">No active SOS right now. This page refreshes every 20 seconds.</p>'}
       <h2>Latest crime reports</h2>
@@ -397,7 +430,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       .map((i) => {
         const l = lastLoc(i);
         return `<tr ${rowLink(`/admin/incidents/${esc(i.id)}`)}><td>${esc(time(i.createdAt))}<br><span class="muted">${ago(i.createdAt)}</span></td>
-        <td>${esc(i.name)}${genderLabel(i.gender) ? `<br><span class="muted">${esc(genderLabel(i.gender))}</span>` : ''}</td>
+        <td>${esc(i.name)} ${paidBadge(i.userId)}${genderLabel(i.gender) ? `<br><span class="muted">${esc(genderLabel(i.gender))}</span>` : ''}</td>
         <td>${typeBadge(i)}<br><span class="muted">${esc(CONTEXTS[i.context] || '')}</span></td><td>${place(l)}${l ? `<br><span class="muted">updated ${ago(l.at)}</span>` : ''}</td>
         <td>${i.audio.length}</td><td>${incidentBadge(i)}</td></tr>`;
       })
@@ -437,7 +470,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       active: '/admin/incidents',
       refresh: i.resolved ? undefined : 20,
       body: `<p><a href="/admin/incidents">← All incidents</a></p>
-      <h1>SOS: ${esc(i.name)} ${incidentBadge(i)}</h1>
+      <h1>SOS: ${esc(i.name)} ${incidentBadge(i)} ${paidBadge(i.userId)}</h1>
       <p><b>Emergency:</b> ${typeBadge(i)}${i.typeAt ? ` <span class="muted">set ${esc(time(i.typeAt))}</span>` : ''} · <b>Where from:</b> ${esc(CONTEXTS[i.context] || 'Anytime SOS')}${genderLabel(i.gender) ? ` · <b>Gender:</b> ${esc(genderLabel(i.gender))}` : ''}</p>
       ${watch ? `<p><b>Safety watch:</b> ${esc(WATCH_SITUATIONS[watch.situation] || 'Other')}${watch.note ? `: ${esc(watch.note)}` : ''} <span class="muted">· started ${esc(time(watch.createdAt))}${watch.deadline ? ` · check-in due ${esc(time(watch.deadline))}` : ''}${watch.checkIns?.length ? ` · ${watch.checkIns.length} check-ins` : ''}</span></p>` : ''}
       <p class="muted">Started ${esc(time(i.createdAt))} (${ago(i.createdAt)})${i.resolvedAt ? ` · ended ${esc(time(i.resolvedAt))}` : ''} · <a href="/i/${esc(i.id)}" target="_blank" rel="noopener">contacts' view</a></p>
@@ -639,14 +672,16 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
   r.get('/app-users', (req, res) => {
     const user = res.locals.user;
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
-    const filter = ['verified', 'anonymous', 'active'].includes(req.query.filter) ? req.query.filter : 'all';
+    const filter = ['verified', 'anonymous', 'active', 'paid', 'silver', 'gold'].includes(req.query.filter) ? req.query.filter : 'all';
     const emailOf = (u) => u.email || u.google?.email;
     const all = listAppUsers();
     let rows = all;
     if (filter === 'verified') rows = rows.filter((u) => emailOf(u));
     if (filter === 'anonymous') rows = rows.filter((u) => !emailOf(u));
     if (filter === 'active') rows = rows.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY);
-    if (q) rows = rows.filter((u) => [u.name, u.google?.name, can(user, 'responder') ? emailOf(u) : ''].some((v) => v && v.toLowerCase().includes(q)));
+    if (filter === 'paid') rows = rows.filter((u) => planOf(u).plan !== 'free');
+    if (filter === 'silver' || filter === 'gold') rows = rows.filter((u) => planOf(u).plan === filter);
+    if (q) rows = rows.filter((u) => [u.name, u.google?.name, u.payCode, can(user, 'responder') ? emailOf(u) : ''].some((v) => v && v.toLowerCase().includes(q)));
     const sosCount = {};
     for (const i of db.all('incidents')) if (i.userId) sosCount[i.userId] = (sosCount[i.userId] || 0) + 1;
     const byPlatform = all.reduce((m, u) => ((m[u.platform || 'unknown'] = (m[u.platform || 'unknown'] || 0) + 1), m), {});
@@ -662,14 +697,15 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           .map(([k, n]) => `<div class="stat"><span class="muted">${esc(PLATFORM_LABELS[k] || k)}</span><b>${n}</b></div>`)
           .join('')}
       </div>
-      <form class="filters" method="get">${f('all', 'All')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}
-        <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name${can(user, 'responder') ? ' or email' : ''}">
+      <form class="filters" method="get">${f('all', 'All')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}${f('paid', 'Paid')}${f('silver', 'Silver')}${f('gold', 'Gold')}
+        <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name, payment code${can(user, 'responder') ? ' or email' : ''}">
         <span class="muted">${rows.length} shown${rows.length > 500 ? ' (latest 500)' : ''}</span></form>
-      ${rows.length ? `<table><thead><tr><th>User</th><th>Gender</th><th>Verified email</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
+      ${rows.length ? `<table><thead><tr><th>User</th><th>Plan</th><th>Gender</th><th>Verified email</th><th>Platform</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
       ${rows
         .slice(0, 500)
         .map(
-          (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || 'Unnamed')}</b></td>
+          (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || 'Unnamed')}</b>${u.payCode ? `<br><span class="muted">${esc(u.payCode)}</span>` : ''}</td>
+          <td>${planBadge(u)}</td>
           <td>${esc(GENDERS[u.gender] || '—')}</td>
           <td>${emailOf(u) ? esc(can(user, 'responder') ? emailOf(u) : maskEmail(emailOf(u))) : '<span class="muted">—</span>'}</td>
           <td>${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}</td><td>${esc(time(u.createdAt))}</td>
@@ -704,12 +740,149 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       </div><div class="card">
         ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2>${contactsTable(u.backup.contacts, user, (n) => `/admin/app-users/${esc(u.id)}/whatsapp/${n}`)}` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
       </div></div>
+      ${planCard(u, user)}
       <h2>SOS incidents (${incidents.length})</h2>
       ${incidents.length ? `<ul>${incidents.map((i) => `<li><a href="/admin/incidents/${esc(i.id)}">${esc(time(i.createdAt))}</a> ${typeBadge(i)} ${incidentBadge(i)}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
       <h2>Rides (${rides.length})</h2>
       ${rides.length ? `<ul>${rides.map((x) => `<li><a href="/admin/rides/${esc(x.id)}">${esc(time(x.createdAt))}</a>${x.plate ? ` · ${esc(x.plate)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
       <h2>Crime reports (${reports.length})</h2>
       ${reports.length ? `<ul>${reports.map((x) => `<li><a href="/admin/reports/${esc(x.id)}">${esc(time(x.createdAt))}</a> · ${esc(x.category)} ${statusBadge(reportStatus(x))}</li>`).join('')}</ul>` : '<p class="muted">None (anonymous reports are never linked).</p>'}`,
+    });
+  });
+
+  // --- plans & payments (paid by bank transfer, recorded here by an Admin) ---
+  function planCard(u, viewer) {
+    const p = planOf(u);
+    const owner = p.via ? db.get('users', p.via) : null;
+    const members = listAppUsers().filter((m) => m.familyOf === u.id);
+    const payments = [...(u.payments || [])].sort((a, b) => b.at - a.at);
+    const isAdmin = can(viewer, 'admin');
+    const option = (k) => `<option value="${k}">${PLANS[k].name} · ${naira(PLANS[k].price)}/month</option>`;
+    return `<div class="card">
+      <h2 style="margin-top:0">Plan ${planBadge(u, true)}</h2>
+      <p><b>Payment code:</b> <code>${esc(u.payCode || '—')}</code> <span class="muted">(they quote this in their bank transfer)</span>
+      ${owner ? `<br>Covered by <a href="/admin/app-users/${esc(owner.id)}">${esc(owner.name || 'a Gold member')}</a>'s Gold plan.` : ''}</p>
+      ${payments.length ? `<table><thead><tr><th>Paid</th><th>Plan</th><th>Amount</th><th>Covers</th><th>Reference</th><th>Recorded by</th></tr></thead><tbody>${payments
+        .map((x) => `<tr><td>${esc(time(x.at))}</td><td>${esc(PLANS[x.plan]?.name || x.plan)} × ${x.months}</td><td>${naira(x.amount)}</td>
+          <td>${esc(new Date(x.from).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' }))} – ${esc(new Date(x.to).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos' }))}</td>
+          <td>${esc(x.ref || '')}${x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ''}</td><td>${esc(x.by || '')}</td></tr>`)
+        .join('')}</tbody></table>` : '<p class="muted">No payments recorded.</p>'}
+      ${isAdmin ? `<h2>Record a payment</h2>
+      <form method="post" action="/admin/app-users/${esc(u.id)}/payment" class="inline">
+        <select name="plan">${option('silver')}${option('gold')}</select>
+        <select name="months">${[1, 3, 6, 12].map((m) => `<option value="${m}">${m} month${m > 1 ? 's' : ''}</option>`).join('')}</select>
+        <input name="amount" inputmode="numeric" placeholder="Amount ₦ (blank = full price)">
+        <input name="ref" placeholder="Bank reference" maxlength="80">
+        <input name="note" placeholder="Note (optional)" maxlength="200">
+        <button>Record payment</button>
+      </form>
+      <p class="muted">Paying again for the same plan adds the months after the current end date. Changing plan starts the new plan today.</p>
+      ${planOf(u).plan !== 'free' && !p.via ? `<form method="post" action="/admin/app-users/${esc(u.id)}/plan-end" onsubmit="return confirm('End this plan now? The user goes back to Free.')"><button class="plain">End plan now</button></form>` : ''}` : ''}
+      ${p.plan === 'gold' && !p.via ? `<h2>Family members (${members.length}/${FAMILY_EXTRA})</h2>
+        ${members.length ? `<ul>${members.map((m) => `<li><a href="/admin/app-users/${esc(m.id)}">${esc(m.name || 'Unnamed')}</a> <span class="muted">${esc(m.payCode || '')}</span>
+          ${isAdmin ? `<form method="post" action="/admin/app-users/${esc(u.id)}/family/remove" style="display:inline"><input type="hidden" name="member" value="${esc(m.id)}"><button class="plain">Remove</button></form>` : ''}</li>`).join('')}</ul>` : '<p class="muted">None yet. Gold covers up to 3 family members.</p>'}
+        ${isAdmin && members.length < FAMILY_EXTRA ? `<form method="post" action="/admin/app-users/${esc(u.id)}/family" class="inline"><input name="code" placeholder="Family member's payment code (SG…)" maxlength="12"><button>Add family member</button></form>` : ''}` : ''}
+    </div>`;
+  }
+
+  r.post('/app-users/:id/payment', requireRole('admin'), async (req, res) => {
+    const u = db.get('users', req.params.id);
+    if (!u || u.mergedInto) return res.status(404).send('Not found');
+    const back = `/admin/app-users/${u.id}`;
+    const plan = ['silver', 'gold'].includes(req.body.plan) ? req.body.plan : null;
+    const months = [1, 3, 6, 12].includes(Number(req.body.months)) ? Number(req.body.months) : null;
+    if (!plan || !months) return res.redirect(`${back}?err=${encodeURIComponent('Choose a plan and number of months.')}`);
+    const raw = String(req.body.amount || '').replace(/[^\d.]/g, '');
+    const amount = raw ? Math.round(Number(raw)) : PLANS[plan].price * months;
+    if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) return res.redirect(`${back}?err=${encodeURIComponent('Enter the amount in naira, e.g. 2000.')}`);
+    const now = Date.now();
+    // Same plan still running: add on after it. Otherwise the new plan starts today.
+    const from = u.plan === plan && u.planUntil > now ? u.planUntil : now;
+    const to = from + months * MONTH;
+    const payment = {
+      id: crypto.randomBytes(6).toString('base64url'),
+      at: now,
+      plan,
+      months,
+      amount,
+      from,
+      to,
+      ref: String(req.body.ref || '').trim().slice(0, 80) || undefined,
+      note: String(req.body.note || '').trim().slice(0, 200) || undefined,
+      by: res.locals.user.name,
+      byId: res.locals.user.id,
+    };
+    await db.update('users', u.id, (x) => {
+      x.plan = plan;
+      x.planUntil = to;
+      x.payments = [...(x.payments || []), payment];
+    });
+    await audit(res.locals.user, 'recorded payment', `user ${u.id}`, `${PLANS[plan].name} × ${months} · ${naira(amount)}${payment.ref ? ` · ref ${payment.ref}` : ''}`);
+    res.redirect(`${back}?ok=${encodeURIComponent(`${PLANS[plan].name} recorded: ${naira(amount)}, active until ${new Date(to).toLocaleDateString('en-NG', { timeZone: 'Africa/Lagos', dateStyle: 'medium' })}.`)}`);
+  });
+
+  r.post('/app-users/:id/plan-end', requireRole('admin'), async (req, res) => {
+    const u = db.get('users', req.params.id);
+    if (!u || u.mergedInto) return res.status(404).send('Not found');
+    const was = planOf(u).plan;
+    await db.update('users', u.id, (x) => {
+      x.plan = 'free';
+      x.planUntil = Date.now();
+    });
+    await audit(res.locals.user, 'ended plan', `user ${u.id}`, PLANS[was]?.name || was);
+    res.redirect(`/admin/app-users/${u.id}?ok=${encodeURIComponent('Plan ended. The user is on Free now.')}`);
+  });
+
+  r.post('/app-users/:id/family', requireRole('admin'), async (req, res) => {
+    const u = db.get('users', req.params.id);
+    if (!u || u.mergedInto) return res.status(404).send('Not found');
+    const back = `/admin/app-users/${u.id}`;
+    const p = planOf(u);
+    if (p.plan !== 'gold' || p.via) return res.redirect(`${back}?err=${encodeURIComponent('Only a paying Gold member can add family.')}`);
+    const m = findByPayCode(req.body.code);
+    if (!m) return res.redirect(`${back}?err=${encodeURIComponent('No user has that payment code. They can find it in the app under Settings → Plan.')}`);
+    if (m.id === u.id) return res.redirect(`${back}?err=${encodeURIComponent("That's this user's own code.")}`);
+    if (listAppUsers().filter((x) => x.familyOf === u.id).length >= FAMILY_EXTRA) return res.redirect(`${back}?err=${encodeURIComponent(`Gold covers up to ${FAMILY_EXTRA} family members.`)}`);
+    await db.update('users', m.id, (x) => void (x.familyOf = u.id));
+    await audit(res.locals.user, 'added family member', `user ${u.id}`, `${m.name || m.id} (${m.payCode})`);
+    res.redirect(`${back}?ok=${encodeURIComponent(`${m.name || 'User'} is now covered by this Gold plan.`)}`);
+  });
+
+  r.post('/app-users/:id/family/remove', requireRole('admin'), async (req, res) => {
+    const m = db.get('users', String(req.body.member || ''));
+    if (m && m.familyOf === req.params.id) {
+      await db.update('users', m.id, (x) => void delete x.familyOf);
+      await audit(res.locals.user, 'removed family member', `user ${req.params.id}`, `${m.name || m.id}`);
+    }
+    res.redirect(`/admin/app-users/${req.params.id}?ok=${encodeURIComponent('Family member removed.')}`);
+  });
+
+  r.get('/payments', requireRole('responder'), (req, res) => {
+    const rows = allPayments();
+    const sum = (list) => list.reduce((n, p) => n + p.amount, 0);
+    const thisMonth = rows.filter((p) => p.at >= monthStart());
+    const users = listAppUsers();
+    const due = users
+      .filter((u) => !u.familyOf && u.plan && u.plan !== 'free' && u.planUntil > Date.now() && u.planUntil - Date.now() < 7 * DAY)
+      .sort((a, b) => a.planUntil - b.planUntil);
+    page(res, {
+      title: 'Payments',
+      active: '/admin/payments',
+      body: `<h1>Payments</h1>
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><span class="muted">This month</span><b>${naira(sum(thisMonth))}</b></div>
+        <div class="stat"><span class="muted">All time</span><b>${naira(sum(rows))}</b></div>
+        <a class="stat" href="/admin/app-users?filter=silver" style="color:inherit;text-decoration:none"><span class="muted">Silver now</span><b>${users.filter((u) => planOf(u).plan === 'silver').length}</b></a>
+        <a class="stat" href="/admin/app-users?filter=gold" style="color:inherit;text-decoration:none"><span class="muted">Gold now</span><b>${users.filter((u) => planOf(u).plan === 'gold').length}</b></a>
+      </div>
+      <p class="muted">People pay by bank transfer quoting their payment code (shown in the app under Settings → Plan). Find them under App users (search the code) and record the payment there.</p>
+      ${due.length ? `<h2>Ending within 7 days (${due.length})</h2><ul>${due.map((u) => `<li><a href="/admin/app-users/${esc(u.id)}">${esc(u.name || 'Unnamed')}</a> ${planBadge(u, true)}</li>`).join('')}</ul>` : ''}
+      <h2>Recorded payments (${rows.length})</h2>
+      ${rows.length ? `<table><thead><tr><th>Paid</th><th>User</th><th>Plan</th><th>Amount</th><th>Reference</th><th>Recorded by</th></tr></thead><tbody>${rows
+        .slice(0, 500)
+        .map((p) => `<tr ${rowLink(`/admin/app-users/${esc(p.user.id)}`)}><td>${esc(time(p.at))}</td><td><b>${esc(p.user.name || 'Unnamed')}</b><br><span class="muted">${esc(p.user.payCode || '')}</span></td>
+          <td>${esc(PLANS[p.plan]?.name || p.plan)} × ${p.months}</td><td>${naira(p.amount)}</td><td>${esc(p.ref || '')}</td><td>${esc(p.by || '')}</td></tr>`)
+        .join('')}</tbody></table>` : '<p class="muted">No payments recorded yet.</p>'}`,
     });
   });
 

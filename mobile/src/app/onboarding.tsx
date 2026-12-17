@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ContactsEditor } from '@/components/ContactsEditor';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
-import { signInWithGoogle, type SignInResult } from '@/lib/api';
+import { accountFrom, signInWithGoogle, type SignInResult } from '@/lib/api';
 import { codeWordValid, uid } from '@/lib/util';
 import { Banner, Button, Card, Field, H1, H2, P, Screen } from '@/components/ui';
 import { GenderPicker } from '@/components/GenderPicker';
@@ -26,7 +26,7 @@ export default function Onboarding() {
 
   // Returning user on a new phone: verify email to bring back name + contacts.
   const onSignedIn = (r: SignInResult) => {
-    app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google });
+    app.setAccount(accountFrom(r));
     if (r.backup?.contacts.length) {
       if (r.backup.name) setName(r.backup.name);
       if (r.backup.gender) setGender(r.backup.gender);

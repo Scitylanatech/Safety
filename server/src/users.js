@@ -7,6 +7,7 @@ import * as db from './db.js';
 import { googleClientIds, verifyGoogleIdToken } from './google.js';
 import { codeEmail, sendEmail } from './mail.js';
 import { cleanGender } from './emergency.js';
+import { ensurePayCode, paymentInfo, planForApp } from './plans.js';
 
 const isInstallId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 const clean = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
@@ -49,6 +50,7 @@ const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\
 
 const publicUser = (u) => ({
   id: u.id,
+  plan: planForApp(u),
   email: u.email || u.google?.email,
   google: u.google ? { email: u.google.email, name: u.google.name, picture: u.google.picture } : undefined,
 });
@@ -64,6 +66,14 @@ async function linkInstall(installId, existing, apply) {
       u.installIds = u.installIds.filter((i) => i !== installId);
       if (!u.installIds.length) u.mergedInto = existing.id;
     });
+    // Paid on this phone before signing in: the plan follows the person to their account.
+    if (current.plan && current.planUntil > Date.now() && !(existing.planUntil > current.planUntil)) {
+      await db.update('users', existing.id, (u) => {
+        u.plan = current.plan;
+        u.planUntil = current.planUntil;
+        u.payments = [...(u.payments || []), ...(current.payments || [])];
+      });
+    }
   }
   const target = existing || current;
   if (target) {
@@ -75,6 +85,7 @@ async function linkInstall(installId, existing, apply) {
   }
   const id = newId();
   const fresh = { id, createdAt: Date.now(), lastSeenAt: Date.now(), installIds: [installId] };
+  ensurePayCode(fresh);
   apply(fresh);
   return db.put('users', id, fresh);
 }
@@ -92,6 +103,9 @@ export function usersRouter(rateLimit) {
 
   r.get('/config', (_req, res) => res.json({ googleClientId: googleClientIds()[0] || null }));
 
+  // Prices and how to pay, for the app's Plans screen.
+  r.get('/plans', (_req, res) => res.json(paymentInfo()));
+
   // Called by the app on open. Creates the user on first launch, then just updates "last seen".
   r.post('/users/register', rateLimit(60, 60 * 60_000), async (req, res) => {
     const { installId, name, gender, platform, contactsCount, appVersion } = req.body || {};
@@ -106,10 +120,12 @@ export function usersRouter(rateLimit) {
     };
     let user = findByInstall(installId);
     if (user) {
-      user = await db.update('users', user.id, (u) => void Object.assign(u, fields));
+      user = await db.update('users', user.id, (u) => void (Object.assign(u, fields), ensurePayCode(u)));
     } else {
       const id = newId();
-      user = await db.put('users', id, { id, createdAt: Date.now(), installIds: [installId], ...fields });
+      const fresh = { id, createdAt: Date.now(), installIds: [installId], ...fields };
+      ensurePayCode(fresh);
+      user = await db.put('users', id, fresh);
     }
     res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user) });
   });

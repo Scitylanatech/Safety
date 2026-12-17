@@ -6,7 +6,8 @@ import { Banner, Button, Card, Chip, Field, H2, P, Screen, Toggle } from '@/comp
 import { checkInWatch, endWatchOnServer, startWatchOnServer } from '@/lib/api';
 import { useLang, useT, type T } from '@/i18n';
 import { emergencyFor } from '@/lib/countries';
-import { CHECKIN_OPTIONS, WATCH_SITUATIONS, checkinLabel, situationLabel } from '@/lib/emergency';
+import { WATCH_SITUATIONS, checkinLabel, situationLabel } from '@/lib/emergency';
+import { CheckinChips } from '@/components/CheckinChips';
 import { getFix } from '@/lib/location';
 import type { Watch, WatchSituation } from '@/lib/types';
 import { containsCodeWord, formatTime, uid } from '@/lib/util';
@@ -96,11 +97,7 @@ function StartWatch() {
 
       <Card style={{ gap: space(2) }}>
         <H2>{t('watch.timer')}</H2>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {CHECKIN_OPTIONS.map((m) => (
-            <Chip key={m} label={checkinLabel(t, m)} selected={minutes === m} onPress={() => setMinutes(m)} />
-          ))}
-        </View>
+        <CheckinChips minutes={minutes} onChange={setMinutes} />
         <P muted>
           {minutes ? t('watch.timerHelp', { time: checkinLabel(t, minutes), grace: GRACE_MIN }) : t('watch.noTimerHelp')}
         </P>
@@ -226,11 +223,7 @@ function ActiveWatch({ watch }: { watch: Watch }) {
       <Card style={{ gap: space(2) }}>
         <H2>{t('watch.imOk')}</H2>
         <P muted>{t('watch.nextCheckin')}</P>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
-          {CHECKIN_OPTIONS.map((m) => (
-            <Chip key={m} label={checkinLabel(t, m)} selected={minutes === m} onPress={() => setMinutes(m)} />
-          ))}
-        </View>
+        <CheckinChips minutes={minutes} onChange={setMinutes} />
         <Field
           label={t('watch.codeWord')}
           value={code}

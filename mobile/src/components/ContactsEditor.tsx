@@ -5,6 +5,8 @@ import { DEFAULT_COUNTRY, normalizePhone } from '@/lib/countries';
 import type { Contact } from '@/lib/types';
 import { uid } from '@/lib/util';
 import { MAX_CONTACTS, MIN_CONTACTS, useApp } from '@/state/AppStore';
+import { usePlan } from '@/lib/plan';
+import { router } from 'expo-router';
 import { colors, space } from '@/theme';
 import { CountryPicker } from './CountryPicker';
 import { Button, Card, Field, P } from './ui';
@@ -13,6 +15,8 @@ import { Button, Card, Field, P } from './ui';
 export function ContactsEditor({ contacts, onChange }: { contacts: Contact[]; onChange: (c: Contact[]) => void }) {
   const t = useT();
   const { profile } = useApp();
+  const { maxContacts } = usePlan();
+  const max = Math.min(MAX_CONTACTS, maxContacts);
   // Contacts usually live in the same country as you, but can be anywhere: the code is per contact.
   const [country, setCountry] = useState(profile.country ?? deviceRegion() ?? DEFAULT_COUNTRY);
   const [name, setName] = useState('');
@@ -38,10 +42,10 @@ export function ContactsEditor({ contacts, onChange }: { contacts: Contact[]; on
     <View style={{ gap: space(3) }}>
       <P muted>
         {remaining > 1
-          ? t('contacts.addMore', { count: remaining, have: contacts.length, max: MAX_CONTACTS })
+          ? t('contacts.addMore', { count: remaining, have: contacts.length, max: max })
           : remaining === 1
-            ? t('contacts.addOneMore', { have: contacts.length, max: MAX_CONTACTS })
-            : t('contacts.count', { have: contacts.length, max: MAX_CONTACTS }) + (contacts.length < MAX_CONTACTS ? t('contacts.recommend') : '')}
+            ? t('contacts.addOneMore', { have: contacts.length, max: max })
+            : t('contacts.count', { have: contacts.length, max: max }) + (contacts.length < max ? t('contacts.recommend') : '')}
       </P>
       <P muted>{t('contacts.whatsapp')}</P>
 
@@ -67,7 +71,15 @@ export function ContactsEditor({ contacts, onChange }: { contacts: Contact[]; on
         </Card>
       ))}
 
-      {contacts.length < MAX_CONTACTS ? (
+      {contacts.length >= max && max < MAX_CONTACTS ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/plans')}>
+          <P muted>
+            {t('plan.contactsLocked')} <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('plan.seePlans')}</Text>
+          </P>
+        </Pressable>
+      ) : null}
+
+      {contacts.length < max ? (
         <Card>
           <Field label={t('contacts.name')} value={name} onChangeText={setName} placeholder={t('contacts.namePlaceholder')} autoCapitalize="words" />
           <View style={{ marginBottom: space(3) }}>

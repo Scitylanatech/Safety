@@ -9,7 +9,9 @@ import { InstallButton } from '@/components/InstallButton';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
 import { LanguageCountry } from '@/components/LanguageCountry';
 import { useT } from '@/i18n';
-import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
+import type { Key } from '@/i18n/en';
+import { usePlan } from '@/lib/plan';
+import { accountFrom, API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
@@ -18,6 +20,7 @@ import { CONTACT_EMAIL } from '@/lib/contact';
 export default function Settings() {
   const app = useApp();
   const t = useT();
+  const plan = usePlan();
   const [name, setName] = useState(app.profile.name);
   const [gender, setGender] = useState(app.profile.gender);
   const [saved, setSaved] = useState(false);
@@ -27,7 +30,7 @@ export default function Settings() {
 
   // Already set up on this phone, so keep local contacts; they get backed up automatically.
   const onSignedIn = (r: SignInResult) =>
-    app.setAccount({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google });
+    app.setAccount(accountFrom(r));
 
   const onGoogle = async (credential: string) => {
     setAuthBusy(true);
@@ -46,7 +49,7 @@ export default function Settings() {
     try {
       const r = await signOutGoogle(account.installId, account.token);
       googleSignOutLocal();
-      app.setAccount({ userId: r.userId, token: r.token, email: undefined, google: undefined, backupAt: undefined });
+      app.setAccount({ ...accountFrom(r), email: undefined, google: undefined, backupAt: undefined });
     } catch {
       setAuthMsg(t('set.signOutFailed'));
     } finally {
@@ -79,6 +82,17 @@ export default function Settings() {
           <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('set.voiceLink')}</Text>
         </View>
         <P muted>{t('set.voiceBody', { phrase: app.profile.codeWord, times: app.profile.codeRepeat ?? 1 })}</P>
+      </Card>
+
+      <Card onPress={() => router.push('/plans')} style={{ gap: space(1) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <H2>
+            {t('plan.settingsTitle')}: {t(`plan.name.${plan.plan}` as Key)}
+          </H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('plan.seePlans')}</Text>
+        </View>
+        {plan.paid && plan.until && !plan.family ? <P muted>{t('plan.yours', { plan: t(`plan.name.${plan.plan}` as Key), date: formatTime(plan.until) })}</P> : null}
+        {plan.payCode ? <P muted>{t('plan.settingsBody', { code: plan.payCode })}</P> : null}
       </Card>
 
       <Button title={t('set.manageContacts')} variant="secondary" onPress={() => router.push('/contacts')} />
