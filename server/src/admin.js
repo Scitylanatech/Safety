@@ -138,14 +138,65 @@ ${head}
   a.act{display:inline-block;padding:4px 10px;border-radius:999px;border:1px solid var(--border);text-decoration:none;font-size:13px;font-weight:600;color:var(--text)}
   a.act.wa{background:#25d366;border-color:#25d366;color:#0b1220}
   table.contacts td{padding:8px 10px}
+  td{overflow-wrap:anywhere}
+  /* Phones: menu becomes a swipeable row, tables become one card per row (labels come from data-label). */
+  @media(max-width:700px){
+    header{padding:10px 14px;gap:8px 10px}
+    header .brand{margin-right:auto}
+    header .who{font-size:13px;order:1}
+    header form{order:2}
+    header nav{order:3;flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0 -14px;padding:0 14px 2px}
+    header nav::-webkit-scrollbar{display:none}
+    header nav a{white-space:nowrap;flex:none}
+    main{padding:14px}
+    h1{font-size:20px}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .stat{padding:12px} .stat b{font-size:24px}
+    .card{padding:14px}
+    table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:100%}
+    table.stack thead{display:none}
+    table.stack tr{padding:10px 12px;border-bottom:1px solid var(--border)}
+    table.stack tr:last-child{border-bottom:0}
+    table.stack td{display:flex;gap:10px;border:0;padding:3px 0}
+    table.stack td::before{content:attr(data-label);flex:0 0 92px;color:var(--muted);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding-top:3px}
+    table.stack td[data-label=""]::before{display:none}
+    table.stack td>.v{flex:1;min-width:0}
+    table.stack td:has(>.v:empty){display:none}
+    table.contacts tbody{display:block}
+    table.contacts tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 12px;border-bottom:1px solid var(--border)}
+    table.contacts tr:last-child{border-bottom:0}
+    table.contacts td{padding:0;border:0}
+    form.inline input,form.inline select{flex:1 1 140px;min-width:0}
+    audio{max-width:100%}
+  }
 </style></head><body>
 <header><a class="brand" href="/admin">${markSvg(28)}safeng <small>Admin</small></a>
 <nav>${NAV.filter(([, , role]) => can(res.locals.user, role))
     .map(([href, label]) => `<a href="${href}" class="${active === href ? 'on' : ''}">${label}</a>`)
     .join('')}</nav>
-${res.locals.user ? `<a href="/admin/account" class="muted" style="text-decoration:none">${esc(res.locals.user.name)} · ${ROLE_LABELS[res.locals.user.role]}</a>` : ''}
+${res.locals.user ? `<a href="/admin/account" class="muted who" style="text-decoration:none">${esc(res.locals.user.name)} · ${ROLE_LABELS[res.locals.user.role]}</a>` : ''}
 <form method="post" action="/admin/logout"><button class="plain">Log out</button></form></header>
-<main>${flash(res)}${body}</main></body></html>`);
+<main>${flash(res)}${stackTables(body)}</main></body></html>`);
+}
+
+// Labels every cell of a table that has a header row with its column name (data-label), so on phones
+// each row can be shown as a small card ("Category: One-chance") instead of a table wider than the screen.
+function stackTables(html) {
+  return html.replace(/<table([^>]*)><thead>([\s\S]*?)<\/thead>([\s\S]*?)<\/table>/g, (_m, attrs, head, rest) => {
+    const labels = [...head.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map((x) => x[1].replace(/<[^>]+>/g, '').replace(/"/g, '&quot;').trim());
+    const rows = rest.replace(/<tr([^>]*)>([\s\S]*?)<\/tr>/g, (_r, trAttrs, cells) => {
+      let i = 0;
+      // The cell's content goes in one <div> so it stays a single block next to its label.
+      const labelled = cells.replace(/<td\b([^>]*)>([\s\S]*?)<\/td>/g, (_c, a, inner) => {
+        const label = /colspan/.test(a) ? '' : labels[i] ?? '';
+        i++;
+        return `<td data-label="${label}"${a}><div class="v">${inner.trim()}</div></td>`;
+      });
+      return `<tr${trAttrs}>${labelled}</tr>`;
+    });
+    const cls = /class="/.test(attrs) ? attrs.replace('class="', 'class="stack ') : `${attrs} class="stack"`;
+    return `<table${cls}><thead>${head}</thead>${rows}</table>`;
+  });
 }
 
 // One-time message passed through the redirect URL (?ok=… or ?err=…).
