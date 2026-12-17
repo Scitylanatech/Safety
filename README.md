@@ -148,15 +148,15 @@ npx expo run:android      # or: npx expo run:ios
 
 ## Deploying
 
-**Quickest: one click on Render (free).**
+**Quickest: one click on Render.**
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Scitylanatech/Safety)
 
 This deploys one service that hosts both the web app and the API (see `render.yaml`). Open the
-`https://….onrender.com` address it gives you on your phone. The free plan sleeps after 15 minutes
-idle (the first load takes ~1 minute) and its disk is wiped on restart, so upgrade and add a disk
-before real users rely on it. A sleeping server also can't send safety-watch check-in alerts on time:
-they go out only when something wakes it. Use a paid plan for watch timers to be reliable.
+`https://….onrender.com` address it gives you on your phone. The blueprint uses the Starter plan
+(~$7/month, never sleeps) with a 1 GB disk at `/var/data` (`DATA_DIR`), so accounts, payments and
+uploads survive restarts and deploys. On the free plan the site sleeps after 15 minutes idle, its data
+is wiped on every restart, and safety-watch check-in alerts can't go out on time.
 
 **Using the safeng.ai domain (GoDaddy DNS, Render hosting):**
 
