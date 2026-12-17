@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { startEmailSignIn, verifyEmailCode, type SignInResult } from '@/lib/api';
+import { useT } from '@/i18n';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 import { Banner, Button, Field, P } from './ui';
@@ -8,6 +9,7 @@ import { Banner, Button, Field, P } from './ui';
 /** Two steps: enter email -> we email a 6-digit code -> enter it. */
 export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => void }) {
   const { account } = useApp();
+  const t = useT();
   const [email, setEmail] = useState('');
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [code, setCode] = useState('');
@@ -30,7 +32,7 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
       setCode('');
       setResendIn(r.resendIn);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the code');
+      setError(e instanceof Error ? e.message : t('email.sendFailed'));
     } finally {
       setBusy(false);
     }
@@ -42,7 +44,7 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
     try {
       onSignedIn(await verifyEmailCode(email.trim(), code, account.installId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not verify the code');
+      setError(e instanceof Error ? e.message : t('email.verifyFailed'));
     } finally {
       setBusy(false);
     }
@@ -52,7 +54,7 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
     return (
       <View>
         <Field
-          label="Email address"
+          label={t('email.address')}
           value={email}
           onChangeText={setEmail}
           placeholder="you@example.com"
@@ -63,16 +65,16 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
           onSubmitEditing={send}
         />
         {error ? <Banner tone="danger">{error}</Banner> : null}
-        <Button title="Send code" onPress={send} loading={busy} disabled={!/^\S+@\S+\.\S+$/.test(email.trim())} style={{ marginTop: space(2) }} />
+        <Button title={t('email.send')} onPress={send} loading={busy} disabled={!/^\S+@\S+\.\S+$/.test(email.trim())} style={{ marginTop: space(2) }} />
       </View>
     );
   }
 
   return (
     <View>
-      <P muted>We sent a 6-digit code to {email.trim()}. It expires in 10 minutes. Check your spam folder if you can't see it.</P>
+      <P muted>{t('email.sentTo', { email: email.trim() })}</P>
       <Field
-        label="Verification code"
+        label={t('email.code')}
         value={code}
         onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))}
         placeholder="123456"
@@ -83,13 +85,13 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
         onSubmitEditing={verify}
       />
       {error ? <Banner tone="danger">{error}</Banner> : null}
-      <Button title="Verify" variant="success" onPress={verify} loading={busy} disabled={code.length !== 6} style={{ marginTop: space(2) }} />
+      <Button title={t('email.verify')} variant="success" onPress={verify} loading={busy} disabled={code.length !== 6} style={{ marginTop: space(2) }} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space(3) }}>
         <Pressable onPress={() => (setStep('email'), setError(undefined))} hitSlop={8}>
-          <Text style={{ color: colors.mint }}>Change email</Text>
+          <Text style={{ color: colors.mint }}>{t('email.change')}</Text>
         </Pressable>
         <Pressable onPress={send} disabled={resendIn > 0 || busy} hitSlop={8}>
-          <Text style={{ color: resendIn > 0 ? colors.muted : colors.mint }}>{resendIn > 0 ? `Resend in ${resendIn}s` : 'Resend code'}</Text>
+          <Text style={{ color: resendIn > 0 ? colors.muted : colors.mint }}>{resendIn > 0 ? t('email.resendIn', { s: resendIn }) : t('email.resend')}</Text>
         </Pressable>
       </View>
     </View>

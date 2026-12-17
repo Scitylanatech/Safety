@@ -262,7 +262,7 @@ export const en = {
   // camera
   'camera.allow': 'Allow camera',
   'camera.openSettings': 'Open settings to allow camera',
-  'camera.needed': 'SafeNg needs the camera to take these photos.',
+  'camera.needed': 'SafeNg needs the camera to photograph the vehicle and driver. These photos are your evidence if anything goes wrong.',
   'camera.retake': 'Retake',
   'camera.use': 'Use photo',
   'camera.skip': 'Skip',
@@ -360,6 +360,7 @@ export const en = {
   'contacts.removeA11y': 'Remove {name}',
   'contacts.name': 'Name',
   'contacts.namePlaceholder': 'e.g. Mum',
+  'contacts.country': 'Their country',
   'contacts.phone': 'Phone number',
   'contacts.phoneHint': 'Use their WhatsApp number if they have one.',
   'contacts.relation': 'Relationship (optional)',
@@ -376,6 +377,9 @@ export const en = {
   'country.search': 'Search country or code',
   'country.choose': 'Choose a country',
   'country.unverified': '{number} (check your local emergency number)',
+  'country.emergency': 'Emergency number: {number}.',
+  'country.checkLocal': 'Please check this is right where you live.',
+  'lang.country': 'Language & country',
   'lang.label': 'Language',
 
   // onboarding
@@ -392,13 +396,13 @@ export const en = {
   'onb.namePlaceholder': 'e.g. Ada Okafor',
   'onb.step2': '2. SOS contacts',
   'onb.step2Help': '3 are required, up to 5 allowed. Pick people who will answer at any hour.',
-  'onb.step3': '3. Secret code word',
+  'onb.step3': '3. Secret code phrase',
   'onb.step3Help':
-    'During a ride or safety watch, saying this word out loud raises an SOS without touching your phone. Choose something you would not say by accident, but can say naturally, e.g. "pineapple" or "uncle Tunde".',
-  'onb.codeWord': 'Code word',
-  'onb.codePlaceholder': 'At least 3 letters',
-  'onb.codeError': 'Use at least 3 letters',
-  'onb.codeHint': 'You will also need it to cancel an SOS.',
+    'During a ride or safety watch, saying this out loud raises an SOS without touching your phone. Choose something you would not say by accident, but can say naturally, e.g. "pineapple" or "uncle Tunde".',
+  'onb.codeWord': 'Code word or phrase',
+  'onb.codePlaceholder': 'e.g. pineapple, or uncle Tunde',
+  'onb.codeError': 'Use 1 to 3 words, at least 3 letters',
+  'onb.codeHint': 'Up to 3 words. You will also need it to cancel an SOS. Test it any time in Settings → Voice alert.',
   'onb.missing': 'Please add your name, at least 3 contacts and a code word.',
   'onb.finish': 'Finish setup',
 
@@ -423,6 +427,11 @@ export const en = {
   'set.signOutFailed': 'Could not sign out. Check your connection and try again.',
   'set.web':
     'You are using the web version. Add it to your home screen for quick access. A browser stops recording when the screen locks or you switch apps; install the Android/iOS app for full background protection.',
+  'set.voiceTitle': 'Voice alert',
+  'set.voiceLink': 'Set up & test ›',
+  'set.voiceBody': 'Code phrase "{phrase}", said {times}×. Say it during a ride or safety watch to raise an SOS. Type it to cancel one or to check in.',
+  'set.contactTitle': 'Contact us',
+  'set.contactBody': 'Questions, feedback or a problem with SafeNg? Email us.',
   'set.privacy': 'Privacy',
   'set.privacyBody':
     "Your contacts, photos and recordings stay on this phone until you raise an SOS, share a ride or send a report. Then they are sent to the SafeNg server so your contacts can see them via a private link. During an SOS or a missed check-in, the SafeNg team can see your contacts' names and numbers and may call or WhatsApp them.",
@@ -432,7 +441,7 @@ export const en = {
   // email sign-in
   'email.address': 'Email address',
   'email.send': 'Send code',
-  'email.sentTo': 'We sent a 6-digit code to {email}.',
+  'email.sentTo': "We sent a 6-digit code to {email}. It expires in 10 minutes. Check your spam folder if you can't see it.",
   'email.code': 'Verification code',
   'email.verify': 'Verify',
   'email.change': 'Change email',

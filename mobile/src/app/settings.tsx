@@ -7,6 +7,8 @@ import { GenderPicker } from '@/components/GenderPicker';
 import { ShareCard } from '@/components/ShareCard';
 import { InstallButton } from '@/components/InstallButton';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
+import { LanguageCountry } from '@/components/LanguageCountry';
+import { useT } from '@/i18n';
 import { API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
@@ -15,6 +17,7 @@ import { CONTACT_EMAIL } from '@/lib/contact';
 
 export default function Settings() {
   const app = useApp();
+  const t = useT();
   const [name, setName] = useState(app.profile.name);
   const [gender, setGender] = useState(app.profile.gender);
   const [saved, setSaved] = useState(false);
@@ -32,7 +35,7 @@ export default function Settings() {
     try {
       onSignedIn(await signInWithGoogle(credential, account.installId));
     } catch (e) {
-      setAuthMsg(e instanceof Error ? e.message : 'Sign-in failed');
+      setAuthMsg(e instanceof Error ? e.message : t('onb.signInFailed'));
     } finally {
       setAuthBusy(false);
     }
@@ -45,7 +48,7 @@ export default function Settings() {
       googleSignOutLocal();
       app.setAccount({ userId: r.userId, token: r.token, email: undefined, google: undefined, backupAt: undefined });
     } catch {
-      setAuthMsg('Could not sign out. Check your connection and try again.');
+      setAuthMsg(t('set.signOutFailed'));
     } finally {
       setAuthBusy(false);
     }
@@ -54,10 +57,14 @@ export default function Settings() {
   return (
     <Screen>
       <Card>
-        <Field label="Your name" value={name} onChangeText={(t) => (setName(t), setSaved(false))} />
+        <LanguageCountry />
+      </Card>
+
+      <Card>
+        <Field label={t('set.name')} value={name} onChangeText={(v) => (setName(v), setSaved(false))} />
         <GenderPicker value={gender} onChange={(g) => (setGender(g), setSaved(false))} />
         <Button
-          title={saved ? 'Saved ✓' : 'Save'}
+          title={saved ? t('common.saved') : t('common.save')}
           disabled={!name.trim()}
           onPress={() => {
             app.setProfile({ name: name.trim(), gender });
@@ -68,60 +75,47 @@ export default function Settings() {
 
       <Card onPress={() => router.push('/voice')} style={{ gap: space(1) }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <H2>Voice alert</H2>
-          <Text style={{ color: colors.mint, fontWeight: '700' }}>Set up & test ›</Text>
+          <H2>{t('set.voiceTitle')}</H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('set.voiceLink')}</Text>
         </View>
-        <P muted>
-          Code phrase "{app.profile.codeWord}", said {(app.profile.codeRepeat ?? 1) === 1 ? 'once' : `${app.profile.codeRepeat} times`}. Say it during a ride or
-          safety watch to raise an SOS. Type it to cancel one or to check in.
-        </P>
+        <P muted>{t('set.voiceBody', { phrase: app.profile.codeWord, times: app.profile.codeRepeat ?? 1 })}</P>
       </Card>
 
-      <Button title="Manage SOS contacts" variant="secondary" onPress={() => router.push('/contacts')} />
+      <Button title={t('set.manageContacts')} variant="secondary" onPress={() => router.push('/contacts')} />
 
       <InstallButton card />
       <ShareCard />
 
       <Card>
-        <H2>Account</H2>
+        <H2>{t('set.account')}</H2>
         {account.email ? (
           <>
-            <P>✓ Verified: {account.email}</P>
-            <P muted>
-              Your name and SOS contacts are backed up{account.backupAt ? ` (last ${formatTime(account.backupAt)})` : ''}, so you
-              can restore them on a new phone. Your code word is never uploaded.
-            </P>
-            <Button title="Sign out" variant="ghost" onPress={onSignOut} loading={authBusy} />
+            <P>{t('set.verified', { email: account.email })}</P>
+            <P muted>{account.backupAt ? t('set.backedUpAt', { time: formatTime(account.backupAt) }) : t('set.backedUp')}</P>
+            <Button title={t('set.signOut')} variant="ghost" onPress={onSignOut} loading={authBusy} />
           </>
         ) : (
           <>
-            <P muted>Optional. Verify your email to back up your SOS contacts and restore them on a new phone.</P>
+            <P muted>{t('set.accountHelp')}</P>
             <EmailSignIn onSignedIn={onSignedIn} />
-            {authBusy ? <P muted>Signing in…</P> : <GoogleSignInButton onCredential={onGoogle} />}
+            {authBusy ? <P muted>{t('set.signingIn')}</P> : <GoogleSignInButton onCredential={onGoogle} />}
           </>
         )}
         {authMsg ? <Banner tone="danger">{authMsg}</Banner> : null}
       </Card>
 
       {Platform.OS === 'web' ? (
-        <Banner tone="warn">
-          You are using the web version. Add it to your home screen for quick access. A browser stops recording when the
-          screen locks or you switch apps; install the Android/iOS app for full background protection.
-        </Banner>
+        <Banner tone="warn">{t('set.web')}</Banner>
       ) : null}
 
       <Card>
-        <H2>Privacy</H2>
-        <P muted>
-          Your contacts, photos and recordings stay on this phone until you raise an SOS, share a ride or send a report.
-          Then they are sent to the SafeNg server so your contacts can see them via a private link. During an SOS or a
-          missed check-in, the SafeNg team can see your contacts' names and numbers and may call or WhatsApp them.
-        </P>
-        <P muted>Server: {API_URL || 'this website'}</P>
+        <H2>{t('set.privacy')}</H2>
+        <P muted>{t('set.privacyBody')}</P>
+        <P muted>{t('set.server', { server: API_URL || t('set.thisWebsite') })}</P>
       </Card>
       <Card style={{ gap: space(1) }}>
-        <H2>Contact us</H2>
-        <P muted>Questions, feedback or a problem with SafeNg? Email us.</P>
+        <H2>{t('set.contactTitle')}</H2>
+        <P muted>{t('set.contactBody')}</P>
         <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`)}>
           <Text style={{ color: colors.mint, fontWeight: '700', fontSize: 16 }}>{CONTACT_EMAIL}</Text>
         </Pressable>

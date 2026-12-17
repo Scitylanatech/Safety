@@ -14,5 +14,5 @@ export const GENDERS: Gender[] = ['female', 'male', 'unspecified'];
 export const genderLabel = (t: T, g: Gender) => t(`gender.${g}` as Key);
 
 /** Check-in timer choices, in minutes (0 = no timer). */
-export const CHECKIN_OPTIONS = [0, 30, 60, 120, 240];
+export const CHECKIN_OPTIONS = [0, 5, 10, 30, 60, 120, 240];
 export const checkinLabel = (t: T, m: number) => (m === 0 ? t('watch.noTimer') : m < 60 ? t('watch.minutes', { n: m }) : t('watch.hours', { n: m / 60 }));

@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraCapture } from '@/components/CameraCapture';
 import { StampedPhoto } from '@/components/MediaImage';
 import { Banner, Button, Card, Field, H1, P, Screen, Toggle } from '@/components/ui';
+import { useT, type T } from '@/i18n';
+import type { Key } from '@/i18n/en';
 import { getFix, withAddress } from '@/lib/location';
 import { persistMedia } from '@/lib/media';
 import { prefetchStations } from '@/lib/police';
@@ -14,41 +16,20 @@ import { uid } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
-const STEPS: { kind: RidePhotoKind; label: string; title: string; instructions: string; required: boolean }[] = [
-  {
-    kind: 'exterior',
-    label: 'Car (outside)',
-    title: '1 of 4 · The whole car',
-    instructions: 'Stand back so the colour, make and number plate are all in one shot. Do this BEFORE you get in.',
-    required: true,
-  },
-  {
-    kind: 'plate',
-    label: 'Number plate',
-    title: '2 of 4 · Number plate close-up',
-    instructions: 'Get close enough that every letter and number is readable.',
-    required: true,
-  },
-  {
-    kind: 'driver',
-    label: 'Driver',
-    title: '3 of 4 · The driver',
-    instructions: "The driver's face, or their ID badge. You can take it through the window.",
-    required: false,
-  },
-  {
-    kind: 'interior',
-    label: 'Dashboard / interior',
-    title: '4 of 4 · Something identifiable inside',
-    instructions: 'Dashboard, driver ID card, ride-app details, or other passengers.',
-    required: false,
-  },
+// Texts are in the translations: ride.step.<kind>.label / .title / .help
+const STEPS: { kind: RidePhotoKind; required: boolean }[] = [
+  { kind: 'exterior', required: true },
+  { kind: 'plate', required: true },
+  { kind: 'driver', required: false },
+  { kind: 'interior', required: false },
 ];
+const stepText = (t: T, kind: RidePhotoKind, part: 'label' | 'title' | 'help') => t(`ride.step.${kind}.${part}` as Key);
 
 type Shot = Omit<RidePhoto, 'uri'> & { tempUri: string };
 
 export default function NewRide() {
   const app = useApp();
+  const t = useT();
   const [step, setStep] = useState(0);
   const [shots, setShots] = useState<Shot[]>([]);
   const [plate, setPlate] = useState('');
@@ -72,12 +53,16 @@ export default function NewRide() {
     return (
       <CameraCapture
         key={current.kind}
-        title={current.title}
-        instructions={canSkip || current.required ? current.instructions : `${current.instructions} Required, because you skipped the driver photo.`}
+        title={stepText(t, current.kind, 'title')}
+        instructions={
+          canSkip || current.required
+            ? stepText(t, current.kind, 'help')
+            : `${stepText(t, current.kind, 'help')} ${t('ride.requiredBecauseSkipped')}`
+        }
         onCancel={() => router.back()}
         onSkip={canSkip ? () => setStep(step + 1) : undefined}
         onCapture={(tempUri) => {
-          const shot = { kind: current.kind, label: current.label, tempUri, takenAt: Date.now(), location: lastFix.current };
+          const shot = { kind: current.kind, label: stepText(t, current.kind, 'label'), tempUri, takenAt: Date.now(), location: lastFix.current };
           setShots((s) => [...s.filter((x) => x.kind !== current.kind), shot]);
           setStep(step + 1);
           getFix({ fast: true, timeoutMs: 4000 }).then((p) => p && (lastFix.current = p));
@@ -114,38 +99,36 @@ export default function NewRide() {
       router.replace('/ride');
     } catch (e) {
       setSaving(false);
-      alert('Could not save the photos: ' + (e instanceof Error ? e.message : String(e)));
+      alert(t('ride.saveFailed', { error: e instanceof Error ? e.message : String(e) }));
     }
   };
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Screen>
-        <H1>Ride details</H1>
+        <H1>{t('ride.details')}</H1>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3), justifyContent: 'space-between' }}>
           {shots.map((s) => (
             <StampedPhoto key={s.kind} uri={s.tempUri} label={s.label} takenAt={s.takenAt} location={s.location} />
           ))}
         </View>
-        <Button title="Retake photos" variant="ghost" onPress={() => setStep(0)} />
+        <Button title={t('ride.retake')} variant="ghost" onPress={() => setStep(0)} />
 
         <Card>
-          <Field label="Plate number (optional)" value={plate} onChangeText={setPlate} placeholder="e.g. LSD 123 XY" autoCapitalize="characters" />
-          <Field label="Notes (optional)" value={notes} onChangeText={setNotes} placeholder="Car colour, route, driver name…" multiline />
+          <Field label={t('ride.plateField')} value={plate} onChangeText={setPlate} placeholder={t('ride.platePlaceholder')} autoCapitalize="characters" />
+          <Field label={t('ride.notes')} value={notes} onChangeText={setNotes} placeholder={t('ride.notesPlaceholder')} multiline />
           <Toggle
-            label={`Listen for "${app.profile.codeWord}"`}
-            hint="Say your code word during the ride to raise an SOS hands-free. Uses the microphone."
+            label={t('ride.listen', { word: app.profile.codeWord })}
+            hint={t('ride.listenHint')}
             value={listening}
             onChange={setListening}
           />
-          <Toggle label="Text my contacts the car photos" hint="They get a link to the photos and your pickup point." value={notify} onChange={setNotify} />
+          <Toggle label={t('ride.notify')} hint={t('ride.notifyHint')} value={notify} onChange={setNotify} />
         </Card>
 
-        <Banner tone="info">
-          For your safety these photos are locked once saved. They cannot be deleted until you start your next ride.
-        </Banner>
-        <Button title="Save & start ride" variant="success" onPress={save} loading={saving} />
-        <P muted style={{ textAlign: 'center' }}>Photos are also uploaded to SafeNg so they survive if your phone is taken.</P>
+        <Banner tone="info">{t('ride.lockedInfo')}</Banner>
+        <Button title={t('ride.saveStart')} variant="success" onPress={save} loading={saving} />
+        <P muted style={{ textAlign: 'center' }}>{t('ride.uploadNote')}</P>
       </Screen>
     </SafeAreaView>
   );

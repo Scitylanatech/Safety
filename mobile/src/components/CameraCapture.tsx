@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import { useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useT } from '@/i18n';
 import { colors, radius, space } from '@/theme';
 import { Button, P } from './ui';
 
@@ -17,6 +18,7 @@ type Props = {
 
 /** Full-screen camera: shoot, review, retake or accept. */
 export function CameraCapture({ title, instructions, onCapture, onSkip, onCancel, defaultFacing = 'back' }: Props) {
+  const t = useT();
   const [permission, requestPermission] = useCameraPermissions();
   const ref = useRef<CameraView>(null);
   const [ready, setReady] = useState(false);
@@ -30,10 +32,10 @@ export function CameraCapture({ title, instructions, onCapture, onSkip, onCancel
     return (
       <SafeAreaView style={[s.fill, s.center]}>
         <P style={{ textAlign: 'center', marginBottom: space(4) }}>
-          SafeNg needs the camera to photograph the vehicle and driver. These photos are your evidence if anything goes wrong.
+          {t('camera.needed')}
         </P>
-        <Button title={permission.canAskAgain ? 'Allow camera' : 'Open settings to allow camera'} onPress={requestPermission} />
-        {onCancel ? <Button title="Cancel" variant="ghost" onPress={onCancel} style={{ marginTop: space(3) }} /> : null}
+        <Button title={permission.canAskAgain ? t('camera.allow') : t('camera.openSettings')} onPress={requestPermission} />
+        {onCancel ? <Button title={t('common.cancel')} variant="ghost" onPress={onCancel} style={{ marginTop: space(3) }} /> : null}
       </SafeAreaView>
     );
   }
@@ -66,27 +68,27 @@ export function CameraCapture({ title, instructions, onCapture, onSkip, onCancel
         <View style={s.bottom}>
           {preview ? (
             <View style={s.row}>
-              <Button title="Retake" variant="secondary" onPress={() => setPreview(undefined)} style={{ flex: 1 }} />
-              <Button title="Use photo" variant="success" onPress={() => onCapture(preview)} style={{ flex: 1 }} />
+              <Button title={t('camera.retake')} variant="secondary" onPress={() => setPreview(undefined)} style={{ flex: 1 }} />
+              <Button title={t('camera.use')} variant="success" onPress={() => onCapture(preview)} style={{ flex: 1 }} />
             </View>
           ) : (
             <View style={s.row}>
               <Pressable onPress={onCancel ?? onSkip} style={s.side} disabled={!onCancel && !onSkip}>
-                <Text style={s.sideText}>{onSkip ? 'Skip' : onCancel ? 'Cancel' : ''}</Text>
+                <Text style={s.sideText}>{onSkip ? t('camera.skip') : onCancel ? t('common.cancel') : ''}</Text>
               </Pressable>
               <Pressable
-                accessibilityLabel="Take photo"
+                accessibilityLabel={t('camera.take')}
                 onPress={shoot}
                 style={({ pressed }) => [s.shutter, (pressed || busy) && { transform: [{ scale: 0.92 }] }, !ready && { opacity: 0.5 }]}
               />
               <Pressable onPress={() => setFacing((f) => (f === 'back' ? 'front' : 'back'))} style={s.side}>
-                <Text style={s.sideText}>Flip</Text>
+                <Text style={s.sideText}>{t('camera.flip')}</Text>
               </Pressable>
             </View>
           )}
           {onSkip && onCancel && !preview ? (
             <Pressable onPress={onSkip} style={{ alignSelf: 'center', padding: space(2) }}>
-              <Text style={s.sideText}>Skip this photo</Text>
+              <Text style={s.sideText}>{t('camera.skipThis')}</Text>
             </Pressable>
           ) : null}
         </View>

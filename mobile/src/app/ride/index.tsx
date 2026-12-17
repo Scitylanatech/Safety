@@ -4,34 +4,33 @@ import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { StampedPhoto } from '@/components/MediaImage';
 import { Banner, Button, Card, H2, P, Screen, Toggle } from '@/components/ui';
+import { useT, type T } from '@/i18n';
 import { syncRide } from '@/lib/rideUpload';
 import { openSmsComposer } from '@/lib/sos';
 import { formatTime, mapsLink } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
-function confirm(title: string, message: string, ok: string, onOk: () => void) {
+function confirm(t: T, title: string, message: string, ok: string, onOk: () => void) {
   if (Platform.OS === 'web') {
     if (window.confirm(`${title}\n\n${message}`)) onOk();
     return;
   }
-  Alert.alert(title, message, [{ text: 'Cancel', style: 'cancel' }, { text: ok, onPress: onOk }]);
+  Alert.alert(title, message, [{ text: t('common.cancel'), style: 'cancel' }, { text: ok, onPress: onOk }]);
 }
 
 export default function RideScreen() {
   const app = useApp();
+  const t = useT();
   const { ride } = app;
   const [retrying, setRetrying] = useState(false);
 
   if (!ride) {
     return (
       <Screen>
-        <H2>No ride yet</H2>
-        <P muted>
-          Before you enter any bus, taxi, keke or ride-hail car, take 30 seconds to photograph the car, its plate and the
-          driver. If something goes wrong, your SOS contacts get these photos automatically.
-        </P>
-        <Button title="Start ride check" onPress={() => router.push('/ride/new')} />
+        <H2>{t('ride.noneTitle')}</H2>
+        <P muted>{t('ride.noneBody')}</P>
+        <Button title={t('home.startRide')} onPress={() => router.push('/ride/new')} />
       </Screen>
     );
   }
@@ -40,22 +39,20 @@ export default function RideScreen() {
 
   return (
     <Screen>
-      <Banner tone="success">
-        🔒 These photos are locked for your safety. They can't be deleted, and will only be replaced when you start your next ride.
-      </Banner>
+      <Banner tone="success">{t('ride.locked')}</Banner>
 
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <H2>{active ? 'Current ride' : 'Last ride'}</H2>
-          <Text style={{ color: active ? colors.mint : colors.muted, fontWeight: '700' }}>{active ? '● Active' : 'Ended'}</Text>
+          <H2>{active ? t('ride.current') : t('ride.last')}</H2>
+          <Text style={{ color: active ? colors.mint : colors.muted, fontWeight: '700' }}>{active ? t('common.active') : t('ride.ended')}</Text>
         </View>
         <P muted>
-          Started {formatTime(ride.createdAt)}
-          {ride.endedAt ? ` · ended ${formatTime(ride.endedAt)}` : ''}
+          {t('ride.started', { time: formatTime(ride.createdAt) })}
+          {ride.endedAt ? t('ride.endedAt', { time: formatTime(ride.endedAt) }) : ''}
         </P>
-        {ride.plate ? <P>Plate: {ride.plate}</P> : null}
+        {ride.plate ? <P>{t('ride.plate', { plate: ride.plate })}</P> : null}
         {ride.notes ? <P>{ride.notes}</P> : null}
-        {ride.startLocation ? <P muted>Pickup: {ride.startLocation.address ?? mapsLink(ride.startLocation)}</P> : null}
+        {ride.startLocation ? <P muted>{t('ride.pickup', { place: ride.startLocation.address ?? mapsLink(ride.startLocation) })}</P> : null}
       </Card>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3), justifyContent: 'space-between' }}>
@@ -66,12 +63,12 @@ export default function RideScreen() {
 
       <Card>
         {ride.serverId ? (
-          <P muted>✓ Backed up to SafeNg. Your contacts will see these photos if you raise an SOS.</P>
+          <P muted>{t('ride.backedUp')}</P>
         ) : ride.uploadError ? (
           <>
-            <P style={{ color: colors.amber }}>Not backed up yet: {ride.uploadError}</P>
+            <P style={{ color: colors.amber }}>{t('ride.notBackedUp', { error: ride.uploadError })}</P>
             <Button
-              title="Retry upload"
+              title={t('ride.retry')}
               variant="secondary"
               loading={retrying}
               onPress={async () => {
@@ -83,17 +80,17 @@ export default function RideScreen() {
             />
           </>
         ) : (
-          <P muted>Uploading photos…</P>
+          <P muted>{t('ride.uploading')}</P>
         )}
         {ride.shareUrl ? (
           <Button
-            title="Text ride link to contacts"
+            title={t('ride.textLink')}
             variant="secondary"
             style={{ marginTop: space(3) }}
             onPress={() =>
               openSmsComposer(
                 app.contacts.map((c) => c.phone),
-                `I'm on a ride${ride.plate ? ` (plate ${ride.plate})` : ''}. Car & driver photos: ${ride.shareUrl}`,
+                ride.plate ? t('ride.shareTextPlate', { plate: ride.plate, url: ride.shareUrl! }) : t('ride.shareText', { url: ride.shareUrl! }),
               )
             }
           />
@@ -103,27 +100,26 @@ export default function RideScreen() {
       {active ? (
         <Card>
           <Toggle
-            label={`Listen for "${app.profile.codeWord}"`}
+            label={t('ride.listen', { word: app.profile.codeWord })}
             hint={
-              Platform.OS === 'web'
-                ? 'In a browser this only works while SafeNg stays open on screen.'
-                : 'Say your code word to raise an SOS without touching the phone.'
+              Platform.OS === 'web' ? t('ride.listenWeb') : t('ride.listenNative')
             }
             value={ride.listening}
             onChange={(v) => app.updateRide({ listening: v })}
           />
           {ride.listening ? <VoiceStatus /> : null}
-          <Button title="I've arrived safely, end ride" variant="success" onPress={() => app.updateRide({ endedAt: Date.now(), listening: false })} />
+          <Button title={t('ride.arrived')} variant="success" onPress={() => app.updateRide({ endedAt: Date.now(), listening: false })} />
         </Card>
       ) : null}
 
       <Button
-        title="Start a new ride"
+        title={t('ride.new')}
         onPress={() =>
           confirm(
-            'Start a new ride?',
-            'Your previous ride photos will be replaced by the new ones.',
-            'Continue',
+            t,
+            t('ride.newConfirmTitle'),
+            t('ride.newConfirmBody'),
+            t('common.continue'),
             () => router.push('/ride/new'),
           )
         }

@@ -7,12 +7,16 @@ import { signInWithGoogle, type SignInResult } from '@/lib/api';
 import { codeWordValid, uid } from '@/lib/util';
 import { Banner, Button, Card, Field, H1, H2, P, Screen } from '@/components/ui';
 import { GenderPicker } from '@/components/GenderPicker';
+import { LanguageCountry } from '@/components/LanguageCountry';
+import { deviceRegion, useT } from '@/i18n';
+import { DEFAULT_COUNTRY } from '@/lib/countries';
 import type { Gender } from '@/lib/types';
 import { ensureLocationPermission } from '@/lib/location';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 
 export default function Onboarding() {
   const app = useApp();
+  const t = useT();
   const [name, setName] = useState(app.profile.name);
   const [gender, setGender] = useState<Gender | undefined>(app.profile.gender);
   const [codeWord, setCodeWord] = useState(app.profile.codeWord);
@@ -27,16 +31,16 @@ export default function Onboarding() {
       if (r.backup.name) setName(r.backup.name);
       if (r.backup.gender) setGender(r.backup.gender);
       setContacts(r.backup.contacts.map((c) => ({ ...c, id: uid() })));
-      setRestoreMsg({ tone: 'success', text: `Welcome back! Restored ${r.backup.contacts.length} contacts. Set your code word to finish.` });
+      setRestoreMsg({ tone: 'success', text: t('onb.restored', { count: r.backup.contacts.length }) });
     } else {
       if (!name && r.user.google?.name) setName(r.user.google.name);
-      setRestoreMsg({ tone: 'success', text: 'Email verified. Your contacts will be backed up once you finish setup.' });
+      setRestoreMsg({ tone: 'success', text: t('onb.verified') });
     }
   };
   const onGoogle = (credential: string) =>
     signInWithGoogle(credential, app.account.installId)
       .then(onSignedIn)
-      .catch((e) => setRestoreMsg({ tone: 'danger', text: e instanceof Error ? e.message : 'Sign-in failed' }));
+      .catch((e) => setRestoreMsg({ tone: 'danger', text: e instanceof Error ? e.message : t('onb.signInFailed') }));
 
   const codeOk = codeWordValid(codeWord);
   const valid = name.trim().length > 0 && contacts.length >= MIN_CONTACTS && codeOk;
@@ -44,7 +48,7 @@ export default function Onboarding() {
   const finish = async () => {
     setTouched(true);
     if (!valid) return;
-    app.setProfile({ name: name.trim(), gender, codeWord: codeWord.trim(), onboarded: true });
+    app.setProfile({ name: name.trim(), gender, codeWord: codeWord.trim(), onboarded: true, country: app.profile.country ?? deviceRegion() ?? DEFAULT_COUNTRY });
     app.setContacts(contacts);
     await ensureLocationPermission().catch(() => {});
     router.replace('/');
@@ -52,13 +56,18 @@ export default function Onboarding() {
 
   return (
     <Screen>
-      <H1>Stay safe on every ride</H1>
-      <P muted>Three quick steps. Your contacts are only messaged when you raise an SOS or share a ride.</P>
+      <H1>{t('onb.title')}</H1>
+      <P muted>{t('onb.intro')}</P>
+
+      <Card>
+        <H2>{t('lang.country')}</H2>
+        <LanguageCountry />
+      </Card>
 
       {!app.account.email ? (
         <Card>
-          <H2>Used SafeNg before?</H2>
-          <P muted>Optional: verify your email to restore your contacts. New here? Skip this and start at step 1.</P>
+          <H2>{t('onb.usedBefore')}</H2>
+          <P muted>{t('onb.usedBeforeHelp')}</P>
           <EmailSignIn onSignedIn={onSignedIn} />
           <GoogleSignInButton onCredential={onGoogle} />
         </Card>
@@ -66,38 +75,35 @@ export default function Onboarding() {
       {restoreMsg ? <Banner tone={restoreMsg.tone}>{restoreMsg.text}</Banner> : null}
 
       <Card>
-        <H2>1. Your name</H2>
-        <P muted>Shown in the SOS message your contacts receive.</P>
-        <Field label="Full name" value={name} onChangeText={setName} placeholder="e.g. Ada Okafor" autoCapitalize="words" />
+        <H2>{t('onb.step1')}</H2>
+        <P muted>{t('onb.step1Help')}</P>
+        <Field label={t('onb.fullName')} value={name} onChangeText={setName} placeholder={t('onb.namePlaceholder')} autoCapitalize="words" />
         <GenderPicker value={gender} onChange={setGender} />
       </Card>
 
       <Card>
-        <H2>2. SOS contacts</H2>
-        <P muted>3 are required, up to 5 allowed. Pick people who will answer at any hour.</P>
+        <H2>{t('onb.step2')}</H2>
+        <P muted>{t('onb.step2Help')}</P>
         <ContactsEditor contacts={contacts} onChange={setContacts} />
       </Card>
 
       <Card>
-        <H2>3. Secret code phrase</H2>
-        <P muted>
-          During a ride or safety watch, saying this word out loud raises an SOS without touching your phone. Choose something you would
-          not say by accident, but can say naturally, e.g. "pineapple" or "uncle Tunde".
-        </P>
+        <H2>{t('onb.step3')}</H2>
+        <P muted>{t('onb.step3Help')}</P>
         <Field
-          label="Code word or phrase"
+          label={t('onb.codeWord')}
           value={codeWord}
           onChangeText={setCodeWord}
-          placeholder="e.g. pineapple, or uncle Tunde"
+          placeholder={t('onb.codePlaceholder')}
           autoCapitalize="none"
           autoCorrect={false}
-          error={touched && !codeOk ? 'Use 1 to 3 words, at least 3 letters' : undefined}
-          hint="Up to 3 words. You will also need it to cancel an SOS. Test it any time in Settings → Voice alert."
+          error={touched && !codeOk ? t('onb.codeError') : undefined}
+          hint={t('onb.codeHint')}
         />
       </Card>
 
-      {touched && !valid ? <Banner tone="danger">Please add your name, at least 3 contacts and a code word.</Banner> : null}
-      <Button title="Finish setup" onPress={finish} disabled={touched && !valid} />
+      {touched && !valid ? <Banner tone="danger">{t('onb.missing')}</Banner> : null}
+      <Button title={t('onb.finish')} onPress={finish} disabled={touched && !valid} />
     </Screen>
   );
 }

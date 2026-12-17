@@ -8,15 +8,6 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined
   return Promise.race([p.catch(() => undefined), sleep(ms).then(() => undefined)]);
 }
 
-/** Accepts Nigerian local (0803…), +234/234 forms, or any +international number. */
-export function normalizePhone(input: string): string | null {
-  const p = input.replace(/[\s()-]/g, '');
-  if (/^0[789][01]\d{8}$/.test(p)) return '+234' + p.slice(1);
-  if (/^234[789][01]\d{8}$/.test(p)) return '+' + p;
-  if (/^\+\d{10,15}$/.test(p)) return p;
-  return null;
-}
-
 export function formatTime(t: number) {
   const opts = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
   try {
