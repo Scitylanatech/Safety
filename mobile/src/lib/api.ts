@@ -109,6 +109,12 @@ export const getNearbyKey = () => request<{ publicKey: string; km: number }>('/a
 export const setNearby = (token: string, body: { on: boolean; lat?: number; lng?: number; lang?: Lang; subscription?: unknown }) =>
   request<NearbyState>('/api/nearby', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 
+// ---------- hotspot map (Silver and Gold) ----------
+export type HotspotCell = { lat: number; lng: number; sos: number; reports: number; total: number; last24h: number; lastAt: number; top: { name: string; count: number }[]; km?: number };
+export type Hotspots = { days: number; cells: HotspotCell[]; near: HotspotCell[] | null; nearKm: number; updatedAt: number };
+export const getHotspots = (token: string, days: number, at?: { lat: number; lng: number }) =>
+  request<Hotspots>(`/api/hotspots?days=${days}${at ? `&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}` : ''}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
+
 // ---------- donations & morning email ----------
 export type DonateInfo = { bank: string; accountNumber: string; accountName: string; swift: string; usdAccount?: string; whatsapp?: string; email?: string };
 export const getDonateInfo = () => request<DonateInfo>('/api/donate', { method: 'GET' });
@@ -191,12 +197,14 @@ export async function submitReport(r: Report, name: string) {
 }
 
 // ---------- app users & Google sign-in ----------
-type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile; plan?: PlanInfo; newsletter?: boolean } };
+/** Monthly prices in naira, the yearly discount (%) and the yearly prices, as an admin set them. */
+export type Prices = { silver: number; gold: number; yearlyDiscount?: number; yearly?: { silver: number; gold: number } };
+type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile; plan?: PlanInfo; newsletter?: boolean; prices?: Prices } };
 /** The account fields to store from a register / sign-in / sign-out answer. */
-export const accountFrom = (r: UserResponse) => ({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google, plan: r.user.plan, newsletter: r.user.newsletter });
+export const accountFrom = (r: UserResponse) => ({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google, plan: r.user.plan, newsletter: r.user.newsletter, ...(r.user.prices ? { prices: r.user.prices } : {}) });
 
 export type PaymentInfo = {
-  prices: { silver: number; gold: number };
+  prices: Prices;
   currency: string;
   bank: { bank: string; accountName: string; accountNumber: string } | null;
   whatsapp: string | null;

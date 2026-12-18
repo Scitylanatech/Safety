@@ -208,6 +208,7 @@ export async function morningEmail(user, day = localDay(zoneOf(user))) {
     "Today's reminder:",
     REMINDER,
     `Report a crime: ${base}/report`,
+    `Check the live hotspot map before you head out (Silver and Gold): ${base}/hotspots`,
     '',
     'Safety tip of the day:',
     tip,
@@ -235,7 +236,8 @@ export async function morningEmail(user, day = localDay(zoneOf(user))) {
   <div style="background:#FFFAEB;border-left:4px solid #F79009;padding:14px 16px;border-radius:8px;margin:0 0 18px">
     <p style="margin:0 0 6px;font-weight:700;color:#0E1A2B">⚠️ Today's reminder</p>
     <p style="margin:0 0 8px">${esc(REMINDER)}</p>
-    <a href="${esc(base)}/report" style="color:#0E1A2B;font-weight:700">Report a crime in SafeNg →</a>
+    <a href="${esc(base)}/report" style="color:#0E1A2B;font-weight:700">Report a crime in SafeNg →</a><br>
+    <a href="${esc(base)}/hotspots" style="color:#0E1A2B;font-weight:700">Check the live hotspot map before you head out →</a> <span style="color:#667085;font-size:13px">(Silver and Gold)</span>
   </div>
   <p style="margin:0 0 6px;font-weight:700;color:#0E1A2B">🛡️ Safety tip of the day</p>
   <p style="margin:0 0 18px">${esc(tip)}</p>

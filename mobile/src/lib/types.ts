@@ -122,6 +122,8 @@ export type Account = {
   backupAt?: number;
   /** The plan, as the server last reported it. */
   plan?: PlanInfo;
+  /** Plan prices as the server last reported them (admins can change them). */
+  prices?: import('./api').Prices;
   /** Morning prayer email on (signed-in users; the server's value). */
   newsletter?: boolean;
 };

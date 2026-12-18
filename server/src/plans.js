@@ -8,8 +8,30 @@ export const PLANS = {
   silver: { name: 'Silver', price: 2000 },
   gold: { name: 'Gold', price: 5000 },
 };
+// The price fields above are only the starting prices: admins set the real ones in /admin/payments
+// (stored in the database), and the app shows whatever is set here.
+/** Paying for a whole year at once gets this much off (percent), unless an admin changes it. */
+export const DEFAULT_YEARLY_DISCOUNT = 20;
+/** Monthly prices in naira and the yearly discount, as set by an admin, plus the yearly prices they give. */
+export function prices() {
+  const saved = db.get('meta', 'prices') || {};
+  const silver = saved.silver ?? PLANS.silver.price;
+  const gold = saved.gold ?? PLANS.gold.price;
+  const yearlyDiscount = saved.yearlyDiscount ?? DEFAULT_YEARLY_DISCOUNT;
+  const year = (m) => Math.round((m * 12 * (100 - yearlyDiscount)) / 100);
+  return { silver, gold, yearlyDiscount, yearly: { silver: year(silver), gold: year(gold) } };
+}
+export const priceOf = (plan) => (plan === 'free' ? 0 : prices()[plan]);
+/** Full price for `months` of a plan: 12 months get the yearly discount. */
+export const priceFor = (plan, months) => (plan === 'free' ? 0 : months === 12 ? prices().yearly[plan] : prices()[plan] * months);
+export async function setPrices(next) {
+  const cur = prices();
+  await db.put('meta', 'prices', { silver: cur.silver, gold: cur.gold, yearlyDiscount: cur.yearlyDiscount, ...next, updatedAt: Date.now() });
+}
 export const PLAN_KEYS = Object.keys(PLANS);
 const RANK = { free: 0, silver: 1, gold: 2 };
+/** True if the user's plan is at least `min` (e.g. hotspots need Silver). */
+export const planAtLeast = (user, min) => RANK[planOf(user).plan] >= RANK[min];
 
 /** Gold covers the owner plus this many family members. */
 export const FAMILY_EXTRA = 3;
@@ -68,7 +90,7 @@ export function paymentInfo() {
   const bank = process.env.PAY_BANK_NAME;
   const account = process.env.PAY_ACCOUNT_NUMBER;
   return {
-    prices: { silver: PLANS.silver.price, gold: PLANS.gold.price },
+    prices: prices(),
     currency: 'NGN',
     bank: bank && account ? { bank, accountName: process.env.PAY_ACCOUNT_NAME || 'Scitylana Limited', accountNumber: account } : null,
     whatsapp: process.env.PAY_WHATSAPP || null,

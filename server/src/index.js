@@ -13,6 +13,7 @@ import { incidentPage, ridePage } from './pages.js';
 import { privacyPage, termsPage } from './legal.js';
 import { readPlate } from './plate.js';
 import { alertNearby, logPhotoView, nearbyPage, nearbyRouter } from './nearby.js';
+import { hotspotMapPage, hotspotsRouter } from './hotspots.js';
 import { donateInfo } from './donate.js';
 import { startNewsletterSchedule, userFromUnsubscribe } from './newsletter.js';
 import { layout } from './pages.js';
@@ -131,6 +132,8 @@ async function alertContacts(target, text, emailOpts) {
 // ---------- app users & Google sign-in ----------
 app.use('/api', usersRouter(rateLimit));
 app.use('/api', nearbyRouter(rateLimit));
+app.use('/api', hotspotsRouter(rateLimit));
+app.get('/hotspots/map', hotspotMapPage);
 
 // ---------- police stations ----------
 app.get('/api/police', rateLimit(60, 60 * 60_000), async (req, res) => {

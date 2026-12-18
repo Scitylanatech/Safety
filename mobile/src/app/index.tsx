@@ -7,12 +7,14 @@ import { Banner, Button, Card, H2, P, Screen } from '@/components/ui';
 import { useT } from '@/i18n';
 import { emergencyFor } from '@/lib/countries';
 import { situationLabel } from '@/lib/emergency';
+import { hasHotspots, usePlan } from '@/lib/plan';
 import { formatTime } from '@/lib/util';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
 export default function Home() {
   const t = useT();
+  const plan = usePlan();
   const { profile, contacts, ride, watch, incident } = useApp();
 
   // New here: the landing page first. Set up but missing something: straight back to setup.
@@ -80,6 +82,14 @@ export default function Home() {
           <P muted>{t('home.contactsCount', { count: contacts.length })}</P>
         </Card>
       </View>
+
+      <Card onPress={() => router.push('/hotspots')} style={{ gap: space(1) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <H2>🗺️ {t('hot.homeTitle')}</H2>
+          {!hasHotspots(plan.plan) ? <Text style={{ color: colors.amber, fontWeight: '700' }}>🔒 {t('hot.silverGold')}</Text> : null}
+        </View>
+        <P muted>{t('hot.homeSub')}</P>
+      </Card>
 
       <InstallButton card />
       <ShareCard />

@@ -59,6 +59,7 @@ export function privacyPage() {
 <h2>5. Who can see your information</h2>
 <ul>
   <li><b>Your SOS contacts</b> receive text messages and/or emails with your alert and a private link. Anyone who has that link can open the alert page, which shows your name, location, nearest police stations, audio recordings and ride photos. The links are long and random and are not listed or indexed anywhere, but please don't share them publicly.</li>
+  <li><b>The hotspot map (Silver and Gold members)</b>: crime reports and SOS alerts are shown as counts for areas of about 500 m, with the report category and when they happened. It never shows names, contact details, photos, exact locations or whether an SOS is still going on.</li>
   <li><b>Nearby helpers (Gold plan SOS only)</b>: when a Gold member raises an SOS, SafeNg users within 5 km who joined "Help people near me" get a notification. They see the rough area (to about 500 m), how far away it is and what is happening, but not your name, contacts or exact location. If you photographed a vehicle for a ride, helpers signed in with a verified email can choose to view those car photos and the plate number; every view is recorded with who viewed it. If you don't want this, don't use the Gold plan's SOS while on a ride, or contact us.</li>
   <li><b>The SafeNg team</b> can see alerts, safety watches, reports and account details in our admin system, so we can help in an emergency, follow up reports, and run the service. During an SOS or missed check-in, team members may call, text, email or WhatsApp your contacts. Access is limited by role and logged.</li>
   <li><b>Police or emergency services</b>: we may share an alert or report with them when it is needed to protect someone's life or safety, when you ask us to, or when the law requires it.</li>
@@ -140,7 +141,7 @@ export function termsPage() {
 
 <h2>7. Plans and payments</h2>
 <ul>
-  <li><b>Free</b> costs nothing. <b>Silver</b> (₦2,000 a month) and <b>Gold</b> (₦5,000 a month) add features, as shown on the Plans screen in the app.</li>
+  <li><b>Free</b> costs nothing. <b>Silver</b> and <b>Gold</b> add features for a monthly price. The features and current prices are shown on the Plans screen in the app. If we change a price, the new price applies from your next payment.</li>
   <li>For now you pay by bank transfer using your payment code. Your plan starts when we record your payment and lasts one month (31 days). It does not renew by itself; pay again to continue.</li>
   <li>If something went wrong with a payment, email ${mail} with your payment code and we will sort it out. Because a plan starts as soon as it is recorded, payments are not normally refundable, but we will refund payments we recorded by mistake or that we couldn't apply.</li>
   <li>We may change prices or plan features. Changes won't affect a month you have already paid for.</li>

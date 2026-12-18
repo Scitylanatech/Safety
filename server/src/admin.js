@@ -32,7 +32,7 @@ import {
   verifyPassword,
 } from './adminAuth.js';
 import { listAppUsers } from './users.js';
-import { FAMILY_EXTRA, MONTH, PLANS, PLAN_KEYS, findByPayCode, planOf } from './plans.js';
+import { FAMILY_EXTRA, MONTH, PLANS, PLAN_KEYS, findByPayCode, planOf, priceFor, prices, setPrices } from './plans.js';
 
 export const REPORT_STATUSES = {
   new: 'New',
@@ -407,8 +407,8 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       </div>
       <h2>Plans</h2>
       <div class="stats">
-        <a class="stat" href="/admin/app-users?filter=silver" style="color:inherit;text-decoration:none"><span class="muted">Silver (₦2,000)</span><b>${users.filter((u) => planOf(u).plan === 'silver').length}</b></a>
-        <a class="stat" href="/admin/app-users?filter=gold" style="color:inherit;text-decoration:none"><span class="muted">Gold (₦5,000)</span><b>${users.filter((u) => planOf(u).plan === 'gold').length}</b></a>
+        <a class="stat" href="/admin/app-users?filter=silver" style="color:inherit;text-decoration:none"><span class="muted">Silver (${naira(prices().silver)})</span><b>${users.filter((u) => planOf(u).plan === 'silver').length}</b></a>
+        <a class="stat" href="/admin/app-users?filter=gold" style="color:inherit;text-decoration:none"><span class="muted">Gold (${naira(prices().gold)})</span><b>${users.filter((u) => planOf(u).plan === 'gold').length}</b></a>
         <a class="stat" href="/admin/payments" style="color:inherit;text-decoration:none"><span class="muted">Paid · this month</span><b>${naira(allPayments().filter((p) => p.at >= monthStart()).reduce((n, p) => n + p.amount, 0))}</b></a>
       </div>
       <h2>🚨 Active SOS (${active.length})</h2>
@@ -769,7 +769,8 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     const members = listAppUsers().filter((m) => m.familyOf === u.id);
     const payments = [...(u.payments || [])].sort((a, b) => b.at - a.at);
     const isAdmin = can(viewer, 'admin');
-    const option = (k) => `<option value="${k}">${PLANS[k].name} · ${naira(PLANS[k].price)}/month</option>`;
+    const pr = prices();
+    const option = (k) => `<option value="${k}">${PLANS[k].name} · ${naira(pr[k])}/month · ${naira(pr.yearly[k])}/year</option>`;
     return `<div class="card">
       <h2 style="margin-top:0">Plan ${planBadge(u, true)}</h2>
       <p><b>Payment code:</b> <code>${esc(u.payCode || '—')}</code> <span class="muted">(they quote this in their bank transfer)</span>
@@ -782,7 +783,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       ${isAdmin ? `<h2>Record a payment</h2>
       <form method="post" action="/admin/app-users/${esc(u.id)}/payment" class="inline">
         <select name="plan">${option('silver')}${option('gold')}</select>
-        <select name="months">${[1, 3, 6, 12].map((m) => `<option value="${m}">${m} month${m > 1 ? 's' : ''}</option>`).join('')}</select>
+        <select name="months">${[1, 3, 6, 12].map((m) => `<option value="${m}">${m === 12 ? `1 year (${pr.yearlyDiscount}% off)` : `${m} month${m > 1 ? 's' : ''}`}</option>`).join('')}</select>
         <input name="amount" inputmode="numeric" placeholder="Amount ₦ (blank = full price)">
         <input name="ref" placeholder="Bank reference" maxlength="80">
         <input name="note" placeholder="Note (optional)" maxlength="200">
@@ -805,7 +806,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     const months = [1, 3, 6, 12].includes(Number(req.body.months)) ? Number(req.body.months) : null;
     if (!plan || !months) return res.redirect(`${back}?err=${encodeURIComponent('Choose a plan and number of months.')}`);
     const raw = String(req.body.amount || '').replace(/[^\d.]/g, '');
-    const amount = raw ? Math.round(Number(raw)) : PLANS[plan].price * months;
+    const amount = raw ? Math.round(Number(raw)) : priceFor(plan, months);
     if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) return res.redirect(`${back}?err=${encodeURIComponent('Enter the amount in naira, e.g. 2000.')}`);
     const now = Date.now();
     // Same plan still running: add on after it. Otherwise the new plan starts today.
@@ -869,6 +870,20 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     res.redirect(`/admin/app-users/${req.params.id}?ok=${encodeURIComponent('Family member removed.')}`);
   });
 
+  r.post('/prices', requireRole('admin'), async (req, res) => {
+    const num = (v) => Math.round(Number(String(v ?? '').replace(/[^\d.]/g, '')));
+    const silver = num(req.body.silver);
+    const gold = num(req.body.gold);
+    const yearlyDiscount = num(req.body.yearlyDiscount);
+    const bad = (n, max) => !Number.isFinite(n) || n < 0 || n > max;
+    if (bad(silver, 10_000_000) || bad(gold, 10_000_000) || silver < 1 || gold < 1) return res.redirect(`/admin/payments?err=${encodeURIComponent('Enter monthly prices in naira, e.g. 2000.')}`);
+    if (bad(yearlyDiscount, 90)) return res.redirect(`/admin/payments?err=${encodeURIComponent('The yearly discount must be between 0 and 90%.')}`);
+    const before = prices();
+    await setPrices({ silver, gold, yearlyDiscount });
+    await audit(res.locals.user, 'changed plan prices', 'prices', `Silver ${naira(before.silver)} → ${naira(silver)}, Gold ${naira(before.gold)} → ${naira(gold)}, yearly discount ${before.yearlyDiscount}% → ${yearlyDiscount}%`);
+    res.redirect(`/admin/payments?ok=${encodeURIComponent('Prices saved. The app shows the new prices now.')}`);
+  });
+
   r.get('/payments', requireRole('responder'), (req, res) => {
     const rows = allPayments();
     const sum = (list) => list.reduce((n, p) => n + p.amount, 0);
@@ -887,6 +902,18 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         <a class="stat" href="/admin/app-users?filter=silver" style="color:inherit;text-decoration:none"><span class="muted">Silver now</span><b>${users.filter((u) => planOf(u).plan === 'silver').length}</b></a>
         <a class="stat" href="/admin/app-users?filter=gold" style="color:inherit;text-decoration:none"><span class="muted">Gold now</span><b>${users.filter((u) => planOf(u).plan === 'gold').length}</b></a>
       </div>
+      ${can(res.locals.user, 'admin') ? (() => {
+        const pr = prices();
+        return `<div class="card"><h2 style="margin-top:0">Plan prices</h2>
+        <p class="muted">What users see in the app, on the Plans screen and in other messages. Changes apply straight away to new payments; payments already recorded keep their amount.</p>
+        <form method="post" action="/admin/prices" class="inline">
+          <label>Silver ₦/month <input name="silver" inputmode="numeric" value="${pr.silver}" required style="width:110px"></label>
+          <label>Gold ₦/month <input name="gold" inputmode="numeric" value="${pr.gold}" required style="width:110px"></label>
+          <label>Yearly discount % <input name="yearlyDiscount" inputmode="numeric" value="${pr.yearlyDiscount}" required style="width:70px"></label>
+          <button>Save prices</button>
+        </form>
+        <p class="muted">Paying for a year now: Silver <b>${naira(pr.yearly.silver)}</b> (instead of ${naira(pr.silver * 12)}), Gold <b>${naira(pr.yearly.gold)}</b> (instead of ${naira(pr.gold * 12)}).</p></div>`;
+      })() : ''}
       <p class="muted">People pay by bank transfer quoting their payment code (shown in the app under Settings → Plan). Find them under App users (search the code) and record the payment there.</p>
       ${due.length ? `<h2>Ending within 7 days (${due.length})</h2><ul>${due.map((u) => `<li><a href="/admin/app-users/${esc(u.id)}">${esc(u.name || 'Unnamed')}</a> ${planBadge(u, true)}</li>`).join('')}</ul>` : ''}
       <h2>Recorded payments (${rows.length})</h2>
@@ -907,7 +934,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     page(res, {
       title: 'Donations',
       active: '/admin/donations',
-      body: `<h1>Donations</h1>${flash(res)}
+      body: `<h1>Donations</h1>
       <div class="stats" style="margin-bottom:16px">
         <div class="stat"><span class="muted">This month</span><b>${naira(sum(rows.filter((x) => x.at >= monthStart())))}</b></div>
         <div class="stat"><span class="muted">All time</span><b>${naira(sum(rows))}</b></div>
@@ -957,7 +984,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     page(res, {
       title: 'Newsletter',
       active: '/admin/newsletter',
-      body: `<h1>Morning newsletter</h1>${flash(res)}
+      body: `<h1>Morning newsletter</h1>
       <div class="stats" style="margin-bottom:16px">
         <div class="stat"><span class="muted">Status</span><b>${s.paused ? 'Paused' : 'On'}</b></div>
         <div class="stat"><span class="muted">Sends at</span><b>${s.hour}:00 local</b></div>

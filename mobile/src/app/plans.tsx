@@ -7,13 +7,13 @@ import type { Key } from '@/i18n/en';
 import { getPaymentInfo, type PaymentInfo } from '@/lib/api';
 import { CONTACT_EMAIL } from '@/lib/contact';
 import { formatTime } from '@/lib/util';
-import { naira, PLAN_ORDER, PRICES, usePlan, useRefreshPlan } from '@/lib/plan';
+import { naira, PLAN_ORDER, usePlan, usePrices, useRefreshPlan } from '@/lib/plan';
 import type { PlanKey } from '@/lib/types';
 import { colors, space } from '@/theme';
 
 const FEATURES: Record<PlanKey, Key[]> = {
   free: ['plan.f.sos', 'plan.f.ride', 'plan.f.watch', 'plan.f.voice'],
-  silver: ['plan.f.everythingFree', 'plan.f.short', 'plan.f.contacts5', 'plan.f.audio90'],
+  silver: ['plan.f.everythingFree', 'plan.f.hotspots', 'plan.f.short', 'plan.f.contacts5', 'plan.f.audio90'],
   gold: ['plan.f.everythingSilver', 'plan.f.nearby', 'plan.f.team', 'plan.f.family'],
 };
 const ACCENT: Record<PlanKey, string> = { free: colors.muted, silver: '#C7D2E0', gold: '#F5C451' };
@@ -28,6 +28,7 @@ export default function PlansScreen() {
   const [checking, setChecking] = useState(false);
   const [checkMsg, setCheckMsg] = useState<{ tone: 'success' | 'warn'; text: string }>();
   const [copied, setCopied] = useState<string>();
+  const prices = usePrices(info?.prices);
 
   useEffect(() => {
     getPaymentInfo().then(setInfo).catch(() => {});
@@ -72,9 +73,12 @@ export default function PlansScreen() {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <Text style={{ color: ACCENT[p], fontSize: 20, fontWeight: '800' }}>{planName(t, p)}</Text>
             <Text style={{ color: colors.text, fontSize: 18, fontWeight: '700' }}>
-              {p === 'free' ? t('plan.free') : t('plan.perMonth', { price: naira(info?.prices[p] ?? PRICES[p]) })}
+              {p === 'free' ? t('plan.free') : t('plan.perMonth', { price: naira(prices.monthly[p]) })}
             </Text>
           </View>
+          {p !== 'free' && prices.discount > 0 ? (
+            <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('plan.perYear', { price: naira(prices.yearly[p]), percent: prices.discount })}</Text>
+          ) : null}
           {FEATURES[p].map((f) => (
             <Text key={f} style={{ color: colors.text, fontSize: 15, lineHeight: 22 }}>
               ✓ {t(f)}

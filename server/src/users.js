@@ -8,7 +8,7 @@ import * as db from './db.js';
 import { googleClientIds, verifyGoogleIdToken } from './google.js';
 import { codeEmail, sendEmail } from './mail.js';
 import { cleanGender } from './emergency.js';
-import { ensurePayCode, paymentInfo, planForApp } from './plans.js';
+import { ensurePayCode, paymentInfo, planForApp, prices } from './plans.js';
 
 const isInstallId = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 const clean = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
@@ -52,6 +52,7 @@ const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\
 const publicUser = (u) => ({
   id: u.id,
   plan: planForApp(u),
+  prices: prices(),
   newsletter: !u.newsletterOff,
   email: u.email || u.google?.email,
   google: u.google ? { email: u.google.email, name: u.google.name, picture: u.google.picture } : undefined,
