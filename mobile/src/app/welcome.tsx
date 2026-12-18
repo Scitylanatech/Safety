@@ -13,11 +13,13 @@ const native = Platform.OS !== 'web';
 
 // One flash card per statistic. Figures and sources are in the translations (stat.*).
 const STATS: { id: string; accent: string }[] = [
-  { id: 'kidnapping', accent: colors.red },
-  { id: 'oneChance', accent: colors.amber },
-  { id: 'dv', accent: '#B692F6' },
-  { id: 'rape', accent: '#F670C7' },
-  { id: 'robbery', accent: colors.mint },
+  { id: 'world', accent: colors.red },
+  { id: 'africa', accent: colors.amber },
+  { id: 'asia', accent: '#F670C7' },
+  { id: 'europe', accent: '#B692F6' },
+  { id: 'namerica', accent: '#53B1FD' },
+  { id: 'samerica', accent: colors.mint },
+  { id: 'oceania', accent: '#FDB022' },
 ];
 const CARD_MS = 4500;
 
