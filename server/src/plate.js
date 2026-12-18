@@ -1,12 +1,16 @@
 // Free number-plate reading (OCR) on our own server, with Tesseract (tesseract.js) — no outside service, no cost.
-// Photos are cleaned up first (sharp), then we look for a Nigerian plate (ABC 123 DE) and fix the usual
+// Photos are cleaned up first (Jimp, plain JavaScript: no native build that can fail on the server), then we look for a Nigerian plate (ABC 123 DE) and fix the usual
 // OCR mix-ups (0/O, 1/I, 5/S, 8/B…). The result is only a suggestion: the app always lets people correct it.
 import os from 'node:os';
 import path from 'node:path';
 
 // Loaded on first use, so the rest of the server keeps working even if the image tools can't load here.
 let libs;
-const loadLibs = async () => (libs ??= Promise.all([import('sharp'), import('tesseract.js')]).then(([s, t]) => ({ sharp: s.default, ...t })));
+const loadLibs = async () =>
+  (libs ??= Promise.all([import('jimp'), import('tesseract.js')]).then(([j, t]) => ({ Jimp: j.Jimp, ...t })).catch((e) => {
+    libs = undefined;
+    throw e;
+  }));
 
 const WHITELIST = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -';
 const IDLE_MS = 5 * 60_000; // free the OCR engine's memory when nobody has used it for a while
@@ -23,7 +27,7 @@ async function getWorker() {
   workerPromise ??= (async () => {
     const { createWorker, PSM } = await loadLibs();
     const w = await createWorker('eng', 1, { cachePath: path.join(os.tmpdir(), 'safeng-tesseract') });
-    await w.setParameters({ tessedit_char_whitelist: WHITELIST, tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    await w.setParameters({ tessedit_char_whitelist: WHITELIST, tessedit_pageseg_mode: PSM.AUTO });
     return w;
   })().catch((e) => {
     workerPromise = undefined;
@@ -98,10 +102,13 @@ const VARIANTS = [
   { width: 1000, threshold: 140 },
 ];
 async function prepare(buf, v) {
-  const { sharp } = await loadLibs();
-  let img = sharp(buf, { failOn: 'none' }).rotate().resize({ width: v.width }).grayscale().normalize();
-  if (v.threshold) img = img.threshold(v.threshold);
-  return img.extend({ top: 40, bottom: 40, left: 40, right: 40, background: '#ffffff' }).png().toBuffer();
+  const { Jimp } = await loadLibs();
+  const img = (await Jimp.read(buf)).resize({ w: v.width }).greyscale().normalize(); // Jimp applies the photo's EXIF rotation when reading
+  if (v.threshold) img.threshold({ max: v.threshold }); // pure black and white
+  // White border: Tesseract reads text that touches the edge badly.
+  const pad = new Jimp({ width: img.width + 80, height: img.height + 80, color: 0xffffffff });
+  pad.composite(img, 40, 40);
+  return pad.getBuffer('image/png');
 }
 
 /** Read a plate from a photo. Resolves to { plate, confidence } or null; never throws. */
