@@ -1,16 +1,35 @@
 import * as Haptics from 'expo-haptics';
-import { useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useT } from '@/i18n';
 import { colors } from '@/theme';
 
 const HOLD_MS = 1500;
+
+// In phone browsers a long press selects text and opens the copy menu (or the iPhone callout).
+// Holding SOS is a long press, so switch all of that off for the button.
+const NO_SELECT = (Platform.OS === 'web' ? { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none', touchAction: 'manipulation' } : {}) as ViewStyle;
 
 /** Press-and-hold so the alarm is fast but not triggered by a pocket tap. */
 export function HoldToSos({ onTrigger, size = SIZE }: { onTrigger: () => void; size?: number }) {
   const t = useT();
   const progress = useRef(new Animated.Value(0)).current;
   const anim = useRef<Animated.CompositeAnimation | null>(null);
+  const buttonRef = useRef<unknown>(null);
+
+  // Web: no context menu ("Copy", "Save", "Share") when the finger stays down.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const el = buttonRef.current as unknown as HTMLElement | null;
+    if (!el?.addEventListener) return;
+    const block = (e: Event) => e.preventDefault();
+    el.addEventListener('contextmenu', block);
+    el.addEventListener('selectstart', block);
+    return () => {
+      el.removeEventListener('contextmenu', block);
+      el.removeEventListener('selectstart', block);
+    };
+  }, []);
 
   const start = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -30,18 +49,19 @@ export function HoldToSos({ onTrigger, size = SIZE }: { onTrigger: () => void; s
   const fill = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   return (
-    <View style={s.wrap}>
+    <View style={[s.wrap, NO_SELECT]}>
       <Pressable
+        ref={buttonRef as never}
         onPressIn={start}
         onPressOut={cancel}
         accessibilityRole="button"
         accessibilityLabel={t('hold.a11yLabel')}
         accessibilityHint={t('hold.a11yHint')}
-        style={[s.button, size !== SIZE && { width: size, height: size, borderRadius: size / 2, borderWidth: Math.round(size / 26) }]}
+        style={[s.button, NO_SELECT, size !== SIZE && { width: size, height: size, borderRadius: size / 2, borderWidth: Math.round(size / 26) }]}
       >
         <Animated.View style={[s.fill, { height: fill }]} />
-        <Text style={[s.big, size !== SIZE && { fontSize: Math.round(size * 0.26) }]}>SOS</Text>
-        <Text style={[s.small, size < 160 && { fontSize: 12 }]}>{t('hold.small')}</Text>
+        <Text selectable={false} style={[s.big, NO_SELECT, size !== SIZE && { fontSize: Math.round(size * 0.26) }]}>SOS</Text>
+        <Text selectable={false} style={[s.small, NO_SELECT, size < 160 && { fontSize: 12 }]}>{t('hold.small')}</Text>
       </Pressable>
     </View>
   );
