@@ -11,6 +11,7 @@ import { alertEmail, sendEmail } from './mail.js';
 import { cleanEmergency, cleanLang, cleanTz, smsFor } from './smsText.js';
 import { incidentPage, ridePage } from './pages.js';
 import { privacyPage, termsPage } from './legal.js';
+import { readPlate } from './plate.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
@@ -176,6 +177,15 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
     notified = (await alertContacts({ contacts }, text.join('\n'), emailBits(t, 'subjRide', ride.name, url, false))).reached;
   }
   res.json({ id, url, notified });
+});
+
+// ---------- plate reading ----------
+// The app sends the plate (or whole-car) photo here to suggest the plate number. Nothing is stored.
+const plateUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+app.post('/api/plate', rateLimit(40, 60 * 60_000), plateUpload.single('photo'), async (req, res) => {
+  if (!req.file?.buffer?.length) return res.status(400).json({ error: 'photo required' });
+  const found = await Promise.race([readPlate(req.file.buffer), new Promise((r) => setTimeout(() => r(null), 25_000))]);
+  res.json(found || { plate: null });
 });
 
 // ---------- SOS ----------

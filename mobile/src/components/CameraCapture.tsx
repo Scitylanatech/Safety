@@ -9,6 +9,10 @@ import { Button, P } from './ui';
 type Props = {
   title: string;
   instructions: string;
+  /** A highlighted reminder shown while shooting (e.g. "make sure the plate is clear"). */
+  note?: string;
+  /** Shown instead of `note` while reviewing the shot (e.g. "can you read the plate?"). */
+  reviewNote?: string;
   /** Called with a temporary uri once the user accepts the shot. */
   onCapture: (tempUri: string) => void;
   onSkip?: () => void;
@@ -17,7 +21,7 @@ type Props = {
 };
 
 /** Full-screen camera: shoot, review, retake or accept. */
-export function CameraCapture({ title, instructions, onCapture, onSkip, onCancel, defaultFacing = 'back' }: Props) {
+export function CameraCapture({ title, instructions, note, reviewNote, onCapture, onSkip, onCancel, defaultFacing = 'back' }: Props) {
   const t = useT();
   const [permission, requestPermission] = useCameraPermissions();
   const ref = useRef<CameraView>(null);
@@ -63,6 +67,7 @@ export function CameraCapture({ title, instructions, onCapture, onSkip, onCancel
         <View style={s.top}>
           <Text style={s.title}>{title}</Text>
           <Text style={s.instructions}>{instructions}</Text>
+          {(preview ? reviewNote ?? note : note) ? <Text style={s.note}>⚠️ {preview ? reviewNote ?? note : note}</Text> : null}
         </View>
 
         <View style={s.bottom}>
@@ -74,7 +79,7 @@ export function CameraCapture({ title, instructions, onCapture, onSkip, onCancel
           ) : (
             <View style={s.row}>
               <Pressable onPress={onCancel ?? onSkip} style={s.side} disabled={!onCancel && !onSkip}>
-                <Text style={s.sideText}>{onSkip ? t('camera.skip') : onCancel ? t('common.cancel') : ''}</Text>
+                <Text style={s.sideText}>{onCancel ? t('common.cancel') : onSkip ? t('camera.skip') : ''}</Text>
               </Pressable>
               <Pressable
                 accessibilityLabel={t('camera.take')}
@@ -104,6 +109,7 @@ const s = StyleSheet.create({
   top: { margin: space(4), padding: space(3), borderRadius: radius.md, backgroundColor: 'rgba(0,0,0,0.55)' },
   title: { color: colors.text, fontSize: 18, fontWeight: '800' },
   instructions: { color: '#ddd', marginTop: 4, fontSize: 14 },
+  note: { color: '#1a1300', backgroundColor: colors.amber, marginTop: space(2), paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, fontSize: 14, fontWeight: '700', overflow: 'hidden' },
   bottom: { padding: space(4), gap: space(2) },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space(3) },
   shutter: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#fff', borderWidth: 6, borderColor: 'rgba(255,255,255,0.4)' },

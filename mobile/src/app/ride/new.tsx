@@ -7,6 +7,7 @@ import { StampedPhoto } from '@/components/MediaImage';
 import { Banner, Button, Card, Field, H1, P, Screen, Toggle } from '@/components/ui';
 import { useT, type T } from '@/i18n';
 import type { Key } from '@/i18n/en';
+import { readPlateFromPhoto } from '@/lib/api';
 import { getFix, withAddress } from '@/lib/location';
 import { persistMedia } from '@/lib/media';
 import { prefetchStations } from '@/lib/police';
@@ -33,6 +34,24 @@ export default function NewRide() {
   const [step, setStep] = useState(0);
   const [shots, setShots] = useState<Shot[]>([]);
   const [plate, setPlate] = useState('');
+  // Plate reading from the photos: the close-up wins over the whole-car shot, and typing always wins.
+  const [plateStatus, setPlateStatus] = useState<'idle' | 'reading' | 'read' | 'failed'>('idle');
+  const plateEdited = useRef(false);
+  const plateFrom = useRef<RidePhotoKind | undefined>(undefined);
+  const readPlate = (uri: string, kind: RidePhotoKind) => {
+    if (plateEdited.current) return;
+    setPlateStatus((s) => (s === 'read' ? s : 'reading'));
+    readPlateFromPhoto(uri)
+      .then((found) => {
+        if (plateEdited.current) return;
+        if (found && (kind === 'plate' || plateFrom.current !== 'plate')) {
+          plateFrom.current = kind;
+          setPlate(found.plate);
+          setPlateStatus('read');
+        } else if (!found) setPlateStatus((s) => (s === 'read' ? s : 'failed'));
+      })
+      .catch(() => setPlateStatus((s) => (s === 'read' ? s : 'failed')));
+  };
   const [notes, setNotes] = useState('');
   const [listening, setListening] = useState(true);
   const [notify, setNotify] = useState(true);
@@ -59,12 +78,15 @@ export default function NewRide() {
             ? stepText(t, current.kind, 'help')
             : `${stepText(t, current.kind, 'help')} ${t('ride.requiredBecauseSkipped')}`
         }
+        note={current.kind === 'exterior' || current.kind === 'plate' ? t('ride.plateClearNote') : undefined}
+        reviewNote={current.kind === 'exterior' || current.kind === 'plate' ? t('ride.plateReviewNote') : undefined}
         onCancel={() => router.back()}
         onSkip={canSkip ? () => setStep(step + 1) : undefined}
         onCapture={(tempUri) => {
           const shot = { kind: current.kind, label: stepText(t, current.kind, 'label'), tempUri, takenAt: Date.now(), location: lastFix.current };
           setShots((s) => [...s.filter((x) => x.kind !== current.kind), shot]);
           setStep(step + 1);
+          if (current.kind === 'plate' || current.kind === 'exterior') readPlate(tempUri, current.kind);
           getFix({ fast: true, timeoutMs: 4000 }).then((p) => p && (lastFix.current = p));
         }}
       />
@@ -115,7 +137,18 @@ export default function NewRide() {
         <Button title={t('ride.retake')} variant="ghost" onPress={() => setStep(0)} />
 
         <Card>
-          <Field label={t('ride.plateField')} value={plate} onChangeText={setPlate} placeholder={t('ride.platePlaceholder')} autoCapitalize="characters" />
+          <Field
+            label={t('ride.plateField')}
+            value={plate}
+            onChangeText={(v) => {
+              plateEdited.current = true;
+              setPlate(v);
+              setPlateStatus('idle');
+            }}
+            placeholder={plateStatus === 'reading' ? t('ride.plateReading') : t('ride.platePlaceholder')}
+            autoCapitalize="characters"
+            hint={plateStatus === 'reading' ? t('ride.plateReading') : plateStatus === 'read' ? t('ride.plateRead') : plateStatus === 'failed' ? t('ride.plateFailed') : undefined}
+          />
           <Field label={t('ride.notes')} value={notes} onChangeText={setNotes} placeholder={t('ride.notesPlaceholder')} multiline />
           <Toggle
             label={t('ride.listen', { word: app.profile.codeWord })}

@@ -94,6 +94,15 @@ export const sendLocation = (incidentId: string, loc: GeoPoint) => request(`/api
 
 export const resolveSos = (incidentId: string) => request(`/api/sos/${incidentId}/resolve`, json({}));
 
+// ---------- plate reading ----------
+/** Ask the server to read the number plate in a photo (free OCR). Null if it couldn't. */
+export async function readPlateFromPhoto(uri: string): Promise<{ plate: string; confidence: 'high' | 'medium' | 'low' } | null> {
+  const form = new FormData();
+  await appendMedia(form, 'photo', uri, 'plate.jpg', 'image/jpeg');
+  const r = await request<{ plate: string | null; confidence?: 'high' | 'medium' | 'low' }>('/api/plate', { method: 'POST', body: form }, 30000);
+  return r.plate ? { plate: r.plate, confidence: r.confidence ?? 'low' } : null;
+}
+
 // ---------- test SOS ----------
 export type SosTestInfo = { left: number; max: number; nextAt: number | null };
 export type SosTestResult = SosTestInfo & { sent: number; texted: number; emailed: number; self?: boolean; message: string };
