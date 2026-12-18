@@ -24,6 +24,7 @@ export default function Contacts() {
           router.back();
         }}
       />
+      <Button title={t('contacts.test')} variant="secondary" disabled={changed} onPress={() => router.push('/sos-test')} />
     </Screen>
   );
 }

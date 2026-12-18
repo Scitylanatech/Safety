@@ -264,6 +264,57 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
   res.json({ id, url, sent: reached, texted, emailed, message });
 });
 
+// ---------- test SOS ----------
+// Lets people check their contacts really get alerts. Clearly marked as a test, no incident is created,
+// and each user may send at most SOS_TEST_MAX tests in any SOS_TEST_WINDOW.
+const SOS_TEST_MAX = 2;
+const SOS_TEST_WINDOW = 72 * 60 * 60_000;
+const sosTestState = (userId) => {
+  const rec = db.get('sosTests', userId);
+  const recent = (rec?.sends || []).filter((t) => Date.now() - t < SOS_TEST_WINDOW);
+  return {
+    left: Math.max(0, SOS_TEST_MAX - recent.length),
+    max: SOS_TEST_MAX,
+    nextAt: recent.length >= SOS_TEST_MAX ? Math.min(...recent) + SOS_TEST_WINDOW : null,
+    recent,
+  };
+};
+
+app.get('/api/sos/test', rateLimit(120, 60 * 60_000), (req, res) => {
+  const userId = knownUserId(req.query.userId);
+  if (!userId) return res.status(400).json({ error: 'not_registered' });
+  const { left, max, nextAt } = sosTestState(userId);
+  res.json({ left, max, nextAt });
+});
+
+app.post('/api/sos/test', rateLimit(6, SOS_TEST_WINDOW), async (req, res) => {
+  const b = req.body || {};
+  const userId = knownUserId(b.userId);
+  if (!userId) return res.status(400).json({ error: 'not_registered' });
+  const contacts = parseContacts(b.contacts);
+  if (!contacts.length) return res.status(400).json({ error: 'At least one valid contact phone is required' });
+  const state = sosTestState(userId);
+  if (!state.left) return res.status(429).json({ error: 'test_limit', left: 0, max: state.max, nextAt: state.nextAt });
+  // Count the test before sending, so two quick taps can't both get through.
+  await db.put('sosTests', userId, { id: userId, sends: [...state.recent, Date.now()] });
+
+  const name = cleanText(b.name, 60) || 'A SafeNg user';
+  const prefs = smsPrefs(b);
+  const { t } = smsFor(prefs);
+  const joinUrl = PUBLIC_BASE || publicUrl(req);
+  const message = t('testSms', { name, url: joinUrl });
+  const { reached, texted, emailed } = await alertContacts({ contacts }, message, {
+    subject: t('subjTest', { name }),
+    url: joinUrl,
+    button: t('joinButton'),
+    footer: t('emailFooter', { name }),
+    urgent: false,
+  });
+  await db.update('sosTests', userId, (r) => void (r.last = { at: Date.now(), contacts: contacts.length, reached, texted, emailed }));
+  const after = sosTestState(userId);
+  res.json({ sent: reached, texted, emailed, left: after.left, max: after.max, nextAt: after.nextAt, message });
+});
+
 // The person says what is happening (after the SOS went out). Shown on the contacts' page and in admin.
 app.post('/api/sos/:id/type', rateLimit(30, 60 * 60_000), async (req, res) => {
   const type = cleanType(req.body?.type);

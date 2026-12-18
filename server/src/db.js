@@ -8,7 +8,7 @@ const DB_FILE = path.join(DATA_DIR, 'db.json');
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const empty = () => ({ incidents: {}, rides: {}, reports: {}, admins: {}, audit: {}, meta: {}, users: {}, emailCodes: {}, watches: {} });
+const empty = () => ({ incidents: {}, rides: {}, reports: {}, admins: {}, audit: {}, meta: {}, users: {}, emailCodes: {}, watches: {}, sosTests: {} });
 let db = fs.existsSync(DB_FILE) ? { ...empty(), ...JSON.parse(fs.readFileSync(DB_FILE, 'utf8')) } : empty();
 
 let writing = Promise.resolve();

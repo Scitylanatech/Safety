@@ -18,7 +18,7 @@ async function request<T>(path: string, init: RequestInit, timeoutMs = 15000): P
   try {
     const res = await fetch(API_URL + path, { ...init, signal: ctrl.signal });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(body.error || `Server error ${res.status}`), { status: res.status, body });
     return body as T;
   } finally {
     clearTimeout(timer);
@@ -93,6 +93,27 @@ export async function uploadAudioChunk(incidentId: string, uri: string, index: n
 export const sendLocation = (incidentId: string, loc: GeoPoint) => request(`/api/sos/${incidentId}/location`, json(loc));
 
 export const resolveSos = (incidentId: string) => request(`/api/sos/${incidentId}/resolve`, json({}));
+
+// ---------- test SOS ----------
+export type SosTestInfo = { left: number; max: number; nextAt: number | null };
+export type SosTestResult = SosTestInfo & { sent: number; texted: number; emailed: number; message: string };
+
+export const getSosTest = () =>
+  apiUserId ? request<SosTestInfo>(`/api/sos/test?userId=${encodeURIComponent(apiUserId)}`, { method: 'GET' }) : Promise.reject(new Error('not_registered'));
+
+export const sendSosTest = (payload: { name: string; contacts: Contact[]; lang?: Lang; country?: string }) =>
+  request<SosTestResult>(
+    '/api/sos/test',
+    json({
+      name: payload.name,
+      lang: payload.lang,
+      country: payload.country,
+      tz: timeZone(),
+      userId: apiUserId,
+      contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, email: c.email })),
+    }),
+    20000,
+  );
 
 export const setSosType = (incidentId: string, type: EmergencyType) => request(`/api/sos/${incidentId}/type`, json({ type }));
 

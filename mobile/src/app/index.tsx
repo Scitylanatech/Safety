@@ -1,5 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { HoldToSos } from '@/components/HoldToSos';
 import { InstallButton } from '@/components/InstallButton';
 import { ShareCard } from '@/components/ShareCard';
@@ -36,6 +36,9 @@ export default function Home() {
       <P muted>{t('home.greeting', { name: profile.name.split(' ')[0] })}</P>
       <HoldToSos onTrigger={() => router.push({ pathname: '/sos', params: { trigger: 'button' } })} />
       <P muted style={{ textAlign: 'center' }}>{t('home.sosHelp', { count: contacts.length })}</P>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/sos-test')} hitSlop={8} style={{ alignSelf: 'center' }}>
+        <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('test.link')}</Text>
+      </Pressable>
 
       <Text style={sectionLabel}>{t('home.sectionWatch')}</Text>
       <Card onPress={() => router.push('/watch')} style={watchOverdue ? { borderColor: colors.red } : undefined}>

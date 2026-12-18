@@ -84,6 +84,14 @@ export default function Settings() {
         <P muted>{t('set.voiceBody', { phrase: app.profile.codeWord, times: app.profile.codeRepeat ?? 1 })}</P>
       </Card>
 
+      <Card onPress={() => router.push('/sos-test')} style={{ gap: space(1) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <H2>{t('set.testTitle')}</H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>›</Text>
+        </View>
+        <P muted>{t('set.testBody')}</P>
+      </Card>
+
       <Card onPress={() => router.push('/plans')} style={{ gap: space(1) }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <H2>

@@ -736,7 +736,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         <b>Gender:</b> ${esc(GENDERS[u.gender] || 'Not given')}<br>
         <b>Platform:</b> ${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}${u.appVersion ? ` · v${esc(u.appVersion)}` : ''}<br>
         <b>Joined:</b> ${esc(time(u.createdAt))}<br><b>Last active:</b> ${u.lastSeenAt ? `${esc(time(u.lastSeenAt))} (${ago(u.lastSeenAt)})` : '—'}<br>
-        <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}</p>
+        <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}${(() => { const t = db.get('sosTests', u.id); return t?.last ? ` · <b>Test SOS:</b> ${t.sends.length} sent, last ${ago(t.last.at)} (reached ${t.last.reached}/${t.last.contacts})` : ''; })()}</p>
         ${u.backup ? `<p class="muted">Contacts backed up ${esc(time(u.backup.at))}.</p>` : ''}
       </div><div class="card">
         ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2>${contactsTable(u.backup.contacts, user, (n) => `/admin/app-users/${esc(u.id)}/whatsapp/${n}`)}` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
