@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Banner, Button, Card, H2, P, Screen } from '@/components/ui';
 import { useLang, useT } from '@/i18n';
 import { getSosTest, sendSosTest, type SosTestInfo, type SosTestResult } from '@/lib/api';
@@ -22,6 +22,7 @@ export default function SosTest() {
   const [error, setError] = useState<string>();
   const total = app.contacts.length;
   const name = app.profile.name || 'A SafeNg user';
+  const myEmail = app.account?.email ?? app.account?.google?.email;
 
   useEffect(() => {
     getSosTest().then(setInfo, () => {});
@@ -69,6 +70,14 @@ export default function SosTest() {
           {t('test.sent', { sent: result.sent, total })}
           {result.sent < total ? `\n${t('test.someMissed')}` : ''}
         </Banner>
+      ) : null}
+      {result?.self ? <P muted>{t('test.selfCopy', { email: myEmail ?? '' })}</P> : null}
+      {!myEmail ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/settings')}>
+          <P muted>
+            {t('test.signInForCopy')} <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('nav.settings')} ›</Text>
+          </P>
+        </Pressable>
       ) : null}
       {error ? <Banner tone="danger">{error}</Banner> : null}
 

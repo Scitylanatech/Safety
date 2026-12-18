@@ -419,6 +419,8 @@ export const sw: Dict = {
   'set.testTitle': "Jaribu SOS",
   'set.testBody': "Tuma arifa ya majaribio kwa watu wako ili ujue inafanya kazi (majaribio 2 kila saa 72).",
   'contacts.test': "Tuma SOS ya majaribio kwa watu wangu",
+  'test.selfCopy': "Nakala pia imetumwa kwako kwa {email}.",
+  'test.signInForCopy': "Ingia kwa barua pepe yako ili nawe upate nakala ya arifa zako za SOS:",
   'contacts.relation': 'Uhusiano (si lazima)',
   'contacts.relationPlaceholder': 'Dada, rafiki…',
   'contacts.add': 'Ongeza mtu',

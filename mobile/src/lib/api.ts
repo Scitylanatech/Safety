@@ -96,7 +96,7 @@ export const resolveSos = (incidentId: string) => request(`/api/sos/${incidentId
 
 // ---------- test SOS ----------
 export type SosTestInfo = { left: number; max: number; nextAt: number | null };
-export type SosTestResult = SosTestInfo & { sent: number; texted: number; emailed: number; message: string };
+export type SosTestResult = SosTestInfo & { sent: number; texted: number; emailed: number; self?: boolean; message: string };
 
 export const getSosTest = () =>
   apiUserId ? request<SosTestInfo>(`/api/sos/test?userId=${encodeURIComponent(apiUserId)}`, { method: 'GET' }) : Promise.reject(new Error('not_registered'));

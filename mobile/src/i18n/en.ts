@@ -430,6 +430,8 @@ export const en = {
   'set.testTitle': "Test SOS",
   'set.testBody': "Send a test alert to your contacts so you know it works (2 tests every 72 hours).",
   'contacts.test': "Send a test SOS to my contacts",
+  'test.selfCopy': "A copy was also sent to you at {email}.",
+  'test.signInForCopy': "Sign in with your email to also get a copy of your SOS alerts:",
   'contacts.relation': 'Relationship (optional)',
   'contacts.relationPlaceholder': 'Sister, friend…',
   'contacts.add': 'Add contact',

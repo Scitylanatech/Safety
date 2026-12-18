@@ -417,6 +417,8 @@ export const zu: Dict = {
   'set.testTitle': "Hlola i-SOS",
   'set.testBody': "Thumela isexwayiso sokuhlola kubantu bakho ukuze wazi ukuthi siyasebenza (ukuhlola oku-2 njalo emahoreni angu-72).",
   'contacts.test': "Thumela i-SOS yokuhlola kubantu bami",
+  'test.selfCopy': "Ikhophi nayo ithunyelwe kuwe ku-{email}.",
+  'test.signInForCopy': "Ngena nge-imeyili yakho ukuze nawe uthole ikhophi yezexwayiso zakho ze-SOS:",
   'contacts.relation': 'Ubudlelwano (akuphoqelekile)',
   'contacts.relationPlaceholder': 'Udadewethu, umngane…',
   'contacts.add': 'Engeza umuntu',

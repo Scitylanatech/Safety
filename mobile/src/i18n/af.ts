@@ -417,6 +417,8 @@ export const af: Dict = {
   'set.testTitle': "Toets SOS",
   'set.testBody': "Stuur 'n toetswaarskuwing aan jou kontakte sodat jy weet dit werk (2 toetse elke 72 uur).",
   'contacts.test': "Stuur 'n toets-SOS aan my kontakte",
+  'test.selfCopy': "'n Afskrif is ook aan jou gestuur by {email}.",
+  'test.signInForCopy': "Meld aan met jou e-pos om ook 'n afskrif van jou SOS-waarskuwings te kry:",
   'contacts.relation': 'Verhouding (opsioneel)',
   'contacts.relationPlaceholder': 'Suster, vriend…',
   'contacts.add': 'Voeg kontak by',

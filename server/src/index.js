@@ -180,6 +180,29 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
 // ---------- SOS ----------
 const mapLink = (l) => `https://maps.google.com/?q=${l.lat},${l.lng}`;
 /** Language, time zone and local emergency number the app sent, kept with the alert for later texts. */
+/** The signed-in user's verified email (following merged accounts), if any. */
+function userEmail(userId) {
+  let u = userId && db.get('users', userId);
+  for (let i = 0; u?.mergedInto && i < 5; i++) u = db.get('users', u.mergedInto);
+  return u?.email || u?.google?.email;
+}
+
+/** Email the person who raised the alert a copy, so they have a record. Resolves to true if sent. */
+async function sendSelfCopy(userId, contacts, text, emailOpts, t) {
+  const to = userEmail(userId);
+  if (!to || contacts?.some((c) => c.email === to)) return false; // already got it as a contact
+  try {
+    await sendEmail({
+      to,
+      ...alertEmail({ ...emailOpts, text: `${t('selfNote')}\n\n${text}`, subject: t('selfSubject', { subject: emailOpts.subject }), footer: undefined }),
+    });
+    return true;
+  } catch (e) {
+    console.error('[email] self copy failed:', e.message);
+    return false;
+  }
+}
+
 /** Subject, button and footer for an alert email, in the alert's language. */
 const emailBits = (t, subjectKey, name, url, urgent = true) => ({
   subject: t(subjectKey, { name }),
@@ -259,9 +282,14 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
 
   const url = `${publicUrl(req)}/i/${id}`;
   const message = sosMessage(inc, url);
-  const { reached, texted, emailed } = await alertContacts(inc, message, emailBits(smsFor(inc).t, 'subjSos', inc.name, url));
-  await db.update('incidents', id, (i) => void Object.assign(i, { texted, emailed }));
-  res.json({ id, url, sent: reached, texted, emailed, message });
+  const { t } = smsFor(inc);
+  const bits = emailBits(t, 'subjSos', inc.name, url);
+  const [{ reached, texted, emailed }, self] = await Promise.all([
+    alertContacts(inc, message, bits),
+    sendSelfCopy(inc.userId, inc.contacts, message, bits, t),
+  ]);
+  await db.update('incidents', id, (i) => void Object.assign(i, { texted, emailed, selfCopy: self || undefined }));
+  res.json({ id, url, sent: reached, texted, emailed, self, message });
 });
 
 // ---------- test SOS ----------
@@ -303,16 +331,14 @@ app.post('/api/sos/test', rateLimit(6, SOS_TEST_WINDOW), async (req, res) => {
   const { t } = smsFor(prefs);
   const joinUrl = PUBLIC_BASE || publicUrl(req);
   const message = t('testSms', { name, url: joinUrl });
-  const { reached, texted, emailed } = await alertContacts({ contacts }, message, {
-    subject: t('subjTest', { name }),
-    url: joinUrl,
-    button: t('joinButton'),
-    footer: t('emailFooter', { name }),
-    urgent: false,
-  });
+  const bits = { subject: t('subjTest', { name }), url: joinUrl, button: t('joinButton'), footer: t('emailFooter', { name }), urgent: false };
+  const [{ reached, texted, emailed }, self] = await Promise.all([
+    alertContacts({ contacts }, message, bits),
+    sendSelfCopy(userId, contacts, message, bits, t),
+  ]);
   await db.update('sosTests', userId, (r) => void (r.last = { at: Date.now(), contacts: contacts.length, reached, texted, emailed }));
   const after = sosTestState(userId);
-  res.json({ sent: reached, texted, emailed, left: after.left, max: after.max, nextAt: after.nextAt, message });
+  res.json({ sent: reached, texted, emailed, self, left: after.left, max: after.max, nextAt: after.nextAt, message });
 });
 
 // The person says what is happening (after the SOS went out). Shown on the contacts' page and in admin.
@@ -516,7 +542,8 @@ async function checkWatches() {
       const url = `${PUBLIC_BASE || w.baseUrl}/i/${id}`;
       lines.push(t('details', { url }));
       lines.push(t('emergency', { number: emergency }));
-      await alertContacts(inc, lines.join('\n'), emailBits(t, 'subjMissed', w.name, url));
+      const bits = emailBits(t, 'subjMissed', w.name, url);
+      await Promise.all([alertContacts(inc, lines.join('\n'), bits), sendSelfCopy(w.userId, w.contacts, lines.join('\n'), bits, t)]);
       console.log(`[watch] missed check-in alert for watch ${w.id} -> incident ${id}`);
     }
   } catch (e) {

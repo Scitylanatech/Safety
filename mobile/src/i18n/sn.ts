@@ -417,6 +417,8 @@ export const sn: Dict = {
   'set.testTitle': "Edza SOS",
   'set.testBody': "Tumira yambiro yekuedza kuvanhu vako kuti uzive kuti inoshanda (kuedza 2 maawa 72 oga oga).",
   'contacts.test': "Tumira SOS yekuedza kuvanhu vangu",
+  'test.selfCopy': "Kopi yatumirwawo kwauri pa{email}.",
+  'test.signInForCopy': "Pinda ne email yako kuti newe uwane kopi yeyambiro dzako dzeSOS:",
   'contacts.relation': 'Hukama (hazvimanikidzwe)',
   'contacts.relationPlaceholder': 'Hanzvadzi, shamwari…',
   'contacts.add': 'Wedzera munhu',

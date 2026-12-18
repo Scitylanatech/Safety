@@ -4,6 +4,8 @@
 
 const DICTS = {
   en: {
+    selfNote: 'This is a copy of the alert sent to your SOS contacts.',
+    selfSubject: 'Copy: {subject}',
     testSms: "TEST SOS from {name}: This is just a test for SafeNg, ensuring safety of lives and property. Click here to join and let's secure each other: {url}\nNote: this is a TEST SOS message only.",
     subjTest: 'TEST SOS from {name} (only a test)',
     joinButton: 'Join SafeNg',
@@ -43,6 +45,8 @@ const DICTS = {
     'sit.other': 'Safety watch',
   },
   fr: {
+    selfNote: "Ceci est une copie de l'alerte envoyée à vos contacts SOS.",
+    selfSubject: 'Copie : {subject}',
     testSms: "SOS TEST de {name} : ceci n'est qu'un test de SafeNg, pour la sécurité des personnes et des biens. Cliquez ici pour nous rejoindre et protégeons-nous les uns les autres : {url}\nRemarque : ceci est uniquement un message SOS de TEST.",
     subjTest: 'SOS TEST de {name} (simple test)',
     joinButton: 'Rejoindre SafeNg',
@@ -82,6 +86,8 @@ const DICTS = {
     'sit.other': 'Veille sécurité',
   },
   sw: {
+    selfNote: 'Hii ni nakala ya arifa iliyotumwa kwa watu wako wa SOS.',
+    selfSubject: 'Nakala: {subject}',
     testSms: 'SOS YA MAJARIBIO kutoka kwa {name}: Huu ni majaribio tu ya SafeNg, kwa usalama wa maisha na mali. Bofya hapa kujiunga na tulindane: {url}\nKumbuka: huu ni ujumbe wa MAJARIBIO wa SOS tu.',
     subjTest: 'SOS ya majaribio kutoka kwa {name} (majaribio tu)',
     joinButton: 'Jiunge na SafeNg',
@@ -121,6 +127,8 @@ const DICTS = {
     'sit.other': 'Ulinzi wa usalama',
   },
   zu: {
+    selfNote: 'Lena ikhophi yesexwayiso esithunyelwe kubantu bakho be-SOS.',
+    selfSubject: 'Ikhophi: {subject}',
     testSms: 'UKUHLOLWA KWE-SOS ku-{name}: Lokhu wukuhlola nje kwe-SafeNg, ukuvikela izimpilo nempahla. Chofoza lapha ukuze ujoyine futhi sivikelane: {url}\nQaphela: lona ngumyalezo we-SOS wokuHLOLA kuphela.',
     subjTest: 'Ukuhlolwa kwe-SOS ku-{name} (wukuhlola nje)',
     joinButton: 'Joyina i-SafeNg',
@@ -160,6 +168,8 @@ const DICTS = {
     'sit.other': 'Ukuqapha ukuphepha',
   },
   af: {
+    selfNote: "Dit is 'n afskrif van die waarskuwing wat aan jou SOS-kontakte gestuur is.",
+    selfSubject: 'Afskrif: {subject}',
     testSms: "TOETS-SOS van {name}: Dit is net 'n toets vir SafeNg, vir die veiligheid van lewens en eiendom. Klik hier om aan te sluit en kom ons beskerm mekaar: {url}\nLet wel: dit is slegs 'n TOETS-SOS-boodskap.",
     subjTest: "Toets-SOS van {name} (net 'n toets)",
     joinButton: 'Sluit aan by SafeNg',
@@ -199,6 +209,8 @@ const DICTS = {
     'sit.other': 'Veiligheidswag',
   },
   sn: {
+    selfNote: 'Iyi kopi yeyambiro yakatumirwa kuvanhu vako veSOS.',
+    selfSubject: 'Kopi: {subject}',
     testSms: 'SOS YEKUEDZA kubva kuna {name}: Uku kuedza chete kweSafeNg, kuchengetedza hupenyu nezvinhu. Dzvanya pano kuti ujoine uye tichengetedzane: {url}\nCherechedza: iyi imeseji yeSOS yeKUEDZA chete.',
     subjTest: 'SOS yekuedza kubva kuna {name} (kuedza chete)',
     joinButton: 'Joina SafeNg',

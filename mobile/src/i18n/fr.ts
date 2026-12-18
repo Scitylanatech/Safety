@@ -419,6 +419,8 @@ export const fr: Dict = {
   'set.testTitle': "Tester le SOS",
   'set.testBody': "Envoyez une alerte de test à vos contacts pour vérifier que tout fonctionne (2 tests toutes les 72 heures).",
   'contacts.test': "Envoyer un SOS de test à mes contacts",
+  'test.selfCopy': "Une copie vous a aussi été envoyée à {email}.",
+  'test.signInForCopy': "Connectez-vous avec votre e-mail pour recevoir aussi une copie de vos alertes SOS :",
   'contacts.relation': 'Lien (facultatif)',
   'contacts.relationPlaceholder': 'Sœur, ami…',
   'contacts.add': 'Ajouter le contact',
