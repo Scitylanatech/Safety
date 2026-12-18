@@ -46,6 +46,7 @@ export function privacyPage() {
   <tr><td>Crime reports: category, description, place, time, photos and audio</td><td>When you send a report</td><td>To record and pass on the report. If you report anonymously, it is not linked to your account</td></tr>
   <tr><td>Email address and, if you use Google sign-in, your Google name and picture</td><td>When you sign in</td><td>To sign you in, back up your contacts, and email you a copy of your own alerts</td></tr>
   <tr><td>A random install ID, device type (web, Android or iPhone), language, country, time zone and when you last opened the app</td><td>When the app starts</td><td>To run your account, send alerts in your language with your local emergency number and time, and count how many people use SafeNg</td></tr>
+  <tr><td>If you join "Help people near me": your approximate location (to about 100 m) and a notification address for your browser</td><td>While SafeNg is open on your device, about every 10 minutes, until you switch it off</td><td>To alert you when someone within 5 km raises an SOS. It is never shown to other users. Switching it off deletes your saved location</td></tr>
   <tr><td>Your plan and payment records (amount, date and reference)</td><td>When you pay for Silver or Gold</td><td>To give you the features you paid for. We do not receive or store bank card details</td></tr>
 </table>
 <p><b>Your code phrase</b> for voice alerts is stored only on your phone and is never sent to us. To listen for it, the app uses your phone's or browser's speech recognition. Some browsers (for example Chrome) and phones process speech on their maker's servers under that company's own privacy policy. SafeNg does not receive or keep what is heard.</p>
@@ -56,6 +57,7 @@ export function privacyPage() {
 <h2>5. Who can see your information</h2>
 <ul>
   <li><b>Your SOS contacts</b> receive text messages and/or emails with your alert and a private link. Anyone who has that link can open the alert page, which shows your name, location, nearest police stations, audio recordings and ride photos. The links are long and random and are not listed or indexed anywhere, but please don't share them publicly.</li>
+  <li><b>Nearby helpers (Gold plan SOS only)</b>: when a Gold member raises an SOS, SafeNg users within 5 km who joined "Help people near me" get a notification. They see the rough area (to about 500 m), how far away it is and what is happening, but not your name, contacts or exact location. If you photographed a vehicle for a ride, helpers signed in with a verified email can choose to view those car photos and the plate number; every view is recorded with who viewed it. If you don't want this, don't use the Gold plan's SOS while on a ride, or contact us.</li>
   <li><b>The SafeNg team</b> can see alerts, safety watches, reports and account details in our admin system, so we can help in an emergency, follow up reports, and run the service. During an SOS or missed check-in, team members may call, text, email or WhatsApp your contacts. Access is limited by role and logged.</li>
   <li><b>Police or emergency services</b>: we may share an alert or report with them when it is needed to protect someone's life or safety, when you ask us to, or when the law requires it.</li>
   <li><b>Service providers</b> who process data for us:
@@ -64,6 +66,7 @@ export function privacyPage() {
       <li>Brevo (sending emails)</li>
       <li>An SMS provider, when text alerts are switched on</li>
       <li>Google (only if you use Google sign-in)</li>
+      <li>Your browser's push notification service (for example Google, Apple or Mozilla), which delivers "SOS near you" notifications to helpers</li>
       <li>OpenStreetMap services (we send coordinates, without your name, to find nearby police stations)</li>
       <li>Google Maps (opened when you or a contact taps a map link)</li>
     </ul>
@@ -127,7 +130,10 @@ export function termsPage() {
 </ul>
 <p>We may suspend or close accounts that break these rules, and we may report serious misuse to the authorities.</p>
 
-<h2>6. Crime reports</h2>
+<h2>6. Helping people near you</h2>
+<p>"Help people near me" is optional and free. If you join, you may be alerted to an SOS within 5 km. <b>Your own safety comes first</b>: don't confront anyone or put yourself in danger, and call the police or emergency services. Use what you see in an alert, including car photos, only to help the person in danger and the police. Sharing it, posting it online, or using it to find, follow or harass anyone is not allowed and may be reported to the authorities. Neither we nor helpers promise that anyone will come.</p>
+
+<h2>6a. Crime reports</h2>
 <p>Reports should be true to the best of your knowledge. We may review them, keep them, and pass them on to the police or other authorities. We don't promise that a report will be investigated or acted on.</p>
 
 <h2>7. Plans and payments</h2>

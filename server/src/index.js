@@ -12,6 +12,7 @@ import { cleanEmergency, cleanLang, cleanTz, smsFor } from './smsText.js';
 import { incidentPage, ridePage } from './pages.js';
 import { privacyPage, termsPage } from './legal.js';
 import { readPlate } from './plate.js';
+import { alertNearby, logPhotoView, nearbyPage, nearbyRouter } from './nearby.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
@@ -126,6 +127,7 @@ async function alertContacts(target, text, emailOpts) {
 
 // ---------- app users & Google sign-in ----------
 app.use('/api', usersRouter(rateLimit));
+app.use('/api', nearbyRouter(rateLimit));
 
 // ---------- police stations ----------
 app.get('/api/police', rateLimit(60, 60 * 60_000), async (req, res) => {
@@ -299,8 +301,10 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
     alertContacts(inc, message, bits),
     sendSelfCopy(inc.userId, inc.contacts, message, bits, t),
   ]);
-  await db.update('incidents', id, (i) => void Object.assign(i, { texted, emailed, selfCopy: self || undefined }));
-  res.json({ id, url, sent: reached, texted, emailed, self, message });
+  // Gold members: also alert SafeNg helpers within 5 km (the shared security force).
+  const nearby = await alertNearby(inc, publicUrl(req)).catch((e) => (console.error('[nearby]', e), 0));
+  await db.update('incidents', id, (i) => void Object.assign(i, { texted, emailed, selfCopy: self || undefined, nearby: nearby || undefined }));
+  res.json({ id, url, sent: reached, texted, emailed, self, nearby, message });
 });
 
 // ---------- test SOS ----------
@@ -565,6 +569,22 @@ async function checkWatches() {
 }
 setInterval(checkWatches, Number(process.env.WATCH_CHECK_MS) || 30_000).unref();
 setTimeout(checkWatches, 5_000).unref();
+
+// A nearby helper's view of an SOS (rough area only). Car photos on request, signed-in helpers only, logged.
+app.get('/near/:token', (req, res) => {
+  const ref = db.get('nearbyTokens', req.params.token);
+  const inc = ref && db.get('incidents', ref.incidentId);
+  const html = nearbyPage(req.params.token, { ride: inc?.rideId && db.get('rides', inc.rideId) });
+  if (!html) return res.status(404).send('Not found');
+  res.type('html').send(html);
+});
+app.post('/near/:token/photos', rateLimit(30, 60 * 60_000), async (req, res) => {
+  const ref = db.get('nearbyTokens', req.params.token);
+  const inc = ref && db.get('incidents', ref.incidentId);
+  if (!inc) return res.status(404).send('Not found');
+  const ok = await logPhotoView(req.params.token);
+  res.type('html').send(nearbyPage(req.params.token, { showPhotos: ok, ride: inc.rideId && db.get('rides', inc.rideId) }));
+});
 
 app.get('/privacy', (_req, res) => res.type('html').send(privacyPage()));
 app.get('/terms', (_req, res) => res.type('html').send(termsPage()));

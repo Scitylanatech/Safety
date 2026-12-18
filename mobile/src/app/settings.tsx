@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { NearbyCard } from '@/components/NearbyCard';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
@@ -84,6 +85,8 @@ export default function Settings() {
         </View>
         <P muted>{t('set.voiceBody', { phrase: app.profile.codeWord, times: app.profile.codeRepeat ?? 1 })}</P>
       </Card>
+
+      <NearbyCard />
 
       <Card onPress={() => router.push('/sos-test')} style={{ gap: space(1) }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

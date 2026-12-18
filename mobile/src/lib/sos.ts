@@ -94,7 +94,7 @@ export async function raiseSos(opts: {
     10000,
   );
   if (res) {
-    return { ...incident, serverId: res.id, url: res.url, contactsAlerted: res.sent };
+    return { ...incident, serverId: res.id, url: res.url, contactsAlerted: res.sent, nearbyAlerted: res.nearby || undefined };
   }
 
   // Fallback: no server. Let the user send the alert from their own SMS app.

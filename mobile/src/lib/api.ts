@@ -75,7 +75,7 @@ export function startSos(payload: {
   country?: string;
   emergency?: { general: string; police?: string };
 }) {
-  return request<{ id: string; url: string; sent: number; texted?: number; emailed?: number }>(
+  return request<{ id: string; url: string; sent: number; texted?: number; emailed?: number; nearby?: number }>(
     '/api/sos',
     json({ ...payload, tz: timeZone(), userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, email: c.email, relation: c.relation })) }),
     10000,
@@ -102,6 +102,12 @@ export async function readPlateFromPhoto(uri: string): Promise<{ plate: string; 
   const r = await request<{ plate: string | null; confidence?: 'high' | 'medium' | 'low' }>('/api/plate', { method: 'POST', body: form }, 30000);
   return r.plate ? { plate: r.plate, confidence: r.confidence ?? 'low' } : null;
 }
+
+// ---------- help people near me ----------
+export type NearbyState = { on: boolean; push?: boolean; email?: boolean; km?: number };
+export const getNearbyKey = () => request<{ publicKey: string; km: number }>('/api/nearby/key', { method: 'GET' });
+export const setNearby = (token: string, body: { on: boolean; lat?: number; lng?: number; lang?: Lang; subscription?: unknown }) =>
+  request<NearbyState>('/api/nearby', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 
 // ---------- test SOS ----------
 export type SosTestInfo = { left: number; max: number; nextAt: number | null };

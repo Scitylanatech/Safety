@@ -40,6 +40,8 @@ export type Profile = {
   codeWord: string;
   /** How many times the phrase must be said to raise an SOS by voice (1 to 3). Unset means once. */
   codeRepeat?: number;
+  /** Joined SafeNg's shared security force: get alerts when someone within 5 km raises an SOS. */
+  helpNearby?: boolean;
   onboarded: boolean;
   gender?: Gender;
   /** App language; unset means "follow the phone". */
@@ -87,6 +89,8 @@ export type Incident = {
   location?: GeoPoint;
   stations: Station[];
   contactsAlerted: number;
+  /** SafeNg helpers within 5 km who were alerted (Gold members' SOS only). */
+  nearbyAlerted?: number;
   chunksSent: number;
   resolvedAt?: number;
 };

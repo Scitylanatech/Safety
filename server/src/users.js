@@ -24,7 +24,7 @@ const sign = async (v) => crypto.createHmac('sha256', await secret()).update(v).
 const tokenFor = async (userId) => `${userId}.${await sign(`user:${userId}`)}`;
 
 /** The user a bearer token belongs to, or undefined. */
-async function userFromToken(req) {
+export async function userFromToken(req) {
   const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const [userId, sig] = token.split('.');
   if (!userId || !sig) return undefined;
@@ -45,7 +45,7 @@ const findByInstall = (installId) => db.all('users').find((u) => !u.mergedInto &
 const findByGoogle = (sub) => db.all('users').find((u) => !u.mergedInto && u.google?.sub === sub);
 // Either sign-in method proves the person owns the address, so both land in the same account.
 const findByEmail = (email) => db.all('users').find((u) => !u.mergedInto && (u.email === email || u.google?.email === email));
-const isSignedIn = (u) => !!(u.email || u.google);
+export const isSignedIn = (u) => !!(u.email || u.google);
 const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
 const publicUser = (u) => ({

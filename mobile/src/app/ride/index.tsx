@@ -2,6 +2,7 @@ import { VoiceStatus } from '@/components/VoiceStatus';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
+import { CollapsedPhotos } from '@/components/CollapsedPhotos';
 import { StampedPhoto } from '@/components/MediaImage';
 import { Banner, Button, Card, H2, P, Screen, Toggle } from '@/components/ui';
 import { useT, type T } from '@/i18n';
@@ -55,11 +56,11 @@ export default function RideScreen() {
         {ride.startLocation ? <P muted>{t('ride.pickup', { place: ride.startLocation.address ?? mapsLink(ride.startLocation) })}</P> : null}
       </Card>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3), justifyContent: 'space-between' }}>
+      <CollapsedPhotos count={ride.photos.length}>
         {ride.photos.map((p) => (
           <StampedPhoto key={p.kind} uri={p.uri} label={p.label} takenAt={p.takenAt} location={p.location} />
         ))}
-      </View>
+      </CollapsedPhotos>
 
       <Card>
         {ride.serverId ? (

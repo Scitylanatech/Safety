@@ -185,6 +185,7 @@ export default function SosScreen() {
                 : t('sos.texting')
           }
         />
+        {incident?.nearbyAlerted ? <Step done pending={false} label={t('sos.nearby', { count: incident.nearbyAlerted })} /> : null}
         <Step
           done={rec.status === 'recording'}
           pending={rec.status === 'idle'}

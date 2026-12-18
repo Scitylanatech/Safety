@@ -13,7 +13,7 @@ import { colors, space } from '@/theme';
 const FEATURES: Record<PlanKey, Key[]> = {
   free: ['plan.f.sos', 'plan.f.ride', 'plan.f.watch', 'plan.f.voice'],
   silver: ['plan.f.everythingFree', 'plan.f.short', 'plan.f.contacts5', 'plan.f.audio90'],
-  gold: ['plan.f.everythingSilver', 'plan.f.team', 'plan.f.family'],
+  gold: ['plan.f.everythingSilver', 'plan.f.nearby', 'plan.f.team', 'plan.f.family'],
 };
 const ACCENT: Record<PlanKey, string> = { free: colors.muted, silver: '#C7D2E0', gold: '#F5C451' };
 const planName = (t: T, p: PlanKey) => t(`plan.name.${p}` as Key);

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraCapture } from '@/components/CameraCapture';
+import { CollapsedPhotos } from '@/components/CollapsedPhotos';
 import { StampedPhoto } from '@/components/MediaImage';
 import { Banner, Button, Card, Field, H1, P, Screen, Toggle } from '@/components/ui';
 import { useT, type T } from '@/i18n';
@@ -129,11 +130,11 @@ export default function NewRide() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <Screen>
         <H1>{t('ride.details')}</H1>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(3), justifyContent: 'space-between' }}>
+        <CollapsedPhotos count={shots.length}>
           {shots.map((s) => (
             <StampedPhoto key={s.kind} uri={s.tempUri} label={s.label} takenAt={s.takenAt} location={s.location} />
           ))}
-        </View>
+        </CollapsedPhotos>
         <Button title={t('ride.retake')} variant="ghost" onPress={() => setStep(0)} />
 
         <Card>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
+import { NearbySync } from '@/components/NearbySync';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
 import { setGuardState, speechLocale, useCodeWordListener } from '@/hooks/useCodeWordListener';
@@ -59,6 +60,7 @@ function Root() {
     <>
       <CodeWordGuard />
       <UserSync />
+      <NearbySync />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },

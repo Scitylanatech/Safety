@@ -479,6 +479,12 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <p>${place(l)}${l?.accuracy ? ` <span class="muted">±${Math.round(l.accuracy)} m</span>` : ''}<br>${l ? `<span class="muted">Updated ${esc(time(l.at))}</span>` : ''}</p>
           ${l ? `<a href="${mapsUrl(l)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}
           <h2>Emergency contacts</h2>
+          ${(() => {
+            const na = db.get('nearbyAlerts', i.id);
+            if (!na) return '';
+            const views = na.photoViews.map((v) => `${esc(v.email || v.userId)} (${v.km} km away, ${ago(v.at)})`).join(', ');
+            return `<p class="muted"><b>Nearby helpers alerted:</b> ${Object.keys(na.tokens).length} within 5 km${views ? ` · <b>Car photos viewed by:</b> ${views}` : ' · no one has viewed the car photos'}</p>`;
+          })()}
           ${i.texted !== undefined ? `<p class="muted">Alert sent: ${i.texted} by text · ${i.emailed || 0} by email${!i.texted && !i.emailed ? ' · <b>nobody was reached automatically: WhatsApp or call them</b>' : ''}</p>` : ''}
           ${contactsTable(incidentContacts(i), user, (n) => `/admin/incidents/${esc(i.id)}/whatsapp/${n}`)}
         </div>
@@ -736,7 +742,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         <b>Gender:</b> ${esc(GENDERS[u.gender] || 'Not given')}<br>
         <b>Platform:</b> ${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}${u.appVersion ? ` · v${esc(u.appVersion)}` : ''}<br>
         <b>Joined:</b> ${esc(time(u.createdAt))}<br><b>Last active:</b> ${u.lastSeenAt ? `${esc(time(u.lastSeenAt))} (${ago(u.lastSeenAt)})` : '—'}<br>
-        <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}${(() => { const t = db.get('sosTests', u.id); return t?.last ? ` · <b>Test SOS:</b> ${t.sends.length} sent, last ${ago(t.last.at)} (reached ${t.last.reached}/${t.last.contacts})` : ''; })()}</p>
+        <b>Devices:</b> ${u.installIds?.length || 0} · <b>SOS contacts:</b> ${u.contactsCount ?? '—'}${u.nearby?.on ? ` · <b>Nearby helper:</b> yes (location ${u.nearby.at ? ago(u.nearby.at) : 'not yet'}${u.nearby.subs?.length ? ', notifications on' : ''})` : ''}${(() => { const t = db.get('sosTests', u.id); return t?.last ? ` · <b>Test SOS:</b> ${t.sends.length} sent, last ${ago(t.last.at)} (reached ${t.last.reached}/${t.last.contacts})` : ''; })()}</p>
         ${u.backup ? `<p class="muted">Contacts backed up ${esc(time(u.backup.at))}.</p>` : ''}
       </div><div class="card">
         ${full && u.backup?.contacts?.length ? `<h2 style="margin-top:0">SOS contacts</h2>${contactsTable(u.backup.contacts, user, (n) => `/admin/app-users/${esc(u.id)}/whatsapp/${n}`)}` : '<p class="muted">Contact details are only kept for users who verify their email' + (full ? '.' : ', and are visible to Responders.') + '</p>'}
