@@ -8,6 +8,7 @@ import { NearbySync } from '@/components/NearbySync';
 import { RefreshButton } from '@/components/RefreshButton';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
+import '@/lib/mediaKeeper';
 import { setGuardState, speechLocale, useCodeWordListener } from '@/hooks/useCodeWordListener';
 import { AppStoreProvider, useApp } from '@/state/AppStore';
 import { SPEECH_LOCALES, useLang, useT } from '@/i18n';
