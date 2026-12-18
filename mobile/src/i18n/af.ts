@@ -529,6 +529,7 @@ export const af: Dict = {
   "wphoto.notSent": "{n} foto('s) nog nie gestoor nie. Kyk jou verbinding.",
   "wphoto.saved": "{n} foto('s) gestoor. Jou kontakte sien dit net as ’n waarskuwing uitgaan.",
   "wphoto.retry": "Probeer weer om die foto's te stoor",
+  "refresh.label": "Herlaai SafeNg",
   'contacts.relation': 'Verhouding (opsioneel)',
   'contacts.relationPlaceholder': 'Suster, vriend…',
   'contacts.add': 'Voeg kontak by',

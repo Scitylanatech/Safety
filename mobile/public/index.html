@@ -11,6 +11,8 @@
       html,
       body {
         height: 100%;
+        /* SafeNg's dark background from the first moment, so the installed app never flashes white. */
+        background-color: #0b1220;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {
@@ -22,7 +24,32 @@
         height: 100%;
         flex: 1;
       }
+      /* Shown until the app's code has loaded (React replaces everything inside #root). */
+      #boot {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+      }
+      #boot img {
+        width: 84px;
+        height: 84px;
+        animation: boot-pulse 1.4s ease-in-out infinite;
+      }
+      #boot div {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 3px solid #3ee6b5;
+        border-top-color: transparent;
+        animation: boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @keyframes boot-pulse { 50% { transform: scale(0.92); opacity: 0.8; } }
     </style>
+    <meta name="theme-color" content="#0b1220" />
     <!-- Installing to the home screen (iPhone: Safari → Share → Add to Home Screen) -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -33,6 +60,10 @@
     <script>
       // Chrome may offer "install" before the app's code loads: keep the offer for src/lib/install.ts.
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
+      // The service worker keeps the app's files on the phone, so SafeNg opens fast and even without signal.
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+      }
     </script>
   </head>
 
@@ -40,6 +71,6 @@
     <!-- Use static rendering with Expo Router to support running without JavaScript. -->
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
-    <div id="root"></div>
+    <div id="root"><div id="boot"><img src="/icon-192.png" alt="SafeNg" /><div></div></div></div>
   </body>
 </html>

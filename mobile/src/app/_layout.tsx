@@ -5,6 +5,7 @@ import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
 import { NearbySync } from '@/components/NearbySync';
+import { RefreshButton } from '@/components/RefreshButton';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
 import { setGuardState, speechLocale, useCodeWordListener } from '@/hooks/useCodeWordListener';
@@ -68,6 +69,7 @@ function Root() {
           headerTitleStyle: { fontWeight: '700' },
           contentStyle: { backgroundColor: colors.bg },
           headerShadowVisible: false,
+          headerRight: () => <RefreshButton />,
         }}
       >
         <Stack.Screen name="index" options={{ title: 'SafeNg', headerTitle: () => <BrandTitle /> }} />
@@ -86,7 +88,7 @@ function Root() {
         <Stack.Screen name="hotspots" options={{ title: t('nav.hotspots') }} />
         <Stack.Screen
           name="sos"
-          options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark } }}
+          options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark }, headerRight: () => null }}
         />
       </Stack>
     </>

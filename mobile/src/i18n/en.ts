@@ -538,6 +538,7 @@ export const en = {
   "wphoto.notSent": "{n} photo(s) not saved yet. Check your connection.",
   "wphoto.saved": "{n} photo(s) saved. Your contacts see them only if an alert goes out.",
   "wphoto.retry": "Try saving the photos again",
+  "refresh.label": "Refresh SafeNg",
   'contacts.relation': 'Relationship (optional)',
   'contacts.relationPlaceholder': 'Sister, friend…',
   'contacts.add': 'Add contact',

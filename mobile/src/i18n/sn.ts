@@ -529,6 +529,7 @@ export const sn: Dict = {
   "wphoto.notSent": "Mifananidzo {n} haisati yachengetedzwa. Tarisa kubatana kwako.",
   "wphoto.saved": "Mifananidzo {n} yachengetedzwa. Vanhu vako vanoiona chete kana yambiro yatumirwa.",
   "wphoto.retry": "Edza kuchengetedza mifananidzo zvakare",
+  "refresh.label": "Vandudza SafeNg",
   'contacts.relation': 'Hukama (hazvimanikidzwe)',
   'contacts.relationPlaceholder': 'Hanzvadzi, shamwari…',
   'contacts.add': 'Wedzera munhu',

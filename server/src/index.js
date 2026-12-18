@@ -682,8 +682,22 @@ app.use('/admin', adminRouter());
 // need only one link and the app finds the API on its own origin.
 const WEB_DIR = path.resolve(process.env.WEB_DIR || '../mobile/dist');
 if (fs.existsSync(path.join(WEB_DIR, 'index.html'))) {
-  app.use(express.static(WEB_DIR, { index: 'index.html' }));
-  app.get(/^\/(?!api\/|media\/).*/, (_req, res) => res.sendFile(path.join(WEB_DIR, 'index.html')));
+  // App code has its version in the file name, so phones may keep it for a year (opens fast, no re-download).
+  app.use('/_expo/static', express.static(path.join(WEB_DIR, '_expo/static'), { index: false, immutable: true, maxAge: '365d' }));
+  app.use(
+    express.static(WEB_DIR, {
+      index: 'index.html',
+      setHeaders: (res, file) => {
+        // The page, the service worker and the manifest must always be checked, so updates reach everyone.
+        if (/(\.html|sw\.js|manifest\.json)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+        else if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=2592000');
+      },
+    }),
+  );
+  app.get(/^\/(?!api\/|media\/).*/, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(WEB_DIR, 'index.html'));
+  });
   console.log(`Serving web app from ${WEB_DIR}`);
 }
 

@@ -531,6 +531,7 @@ export const sw: Dict = {
   "wphoto.notSent": "Picha {n} bado hazijahifadhiwa. Angalia muunganisho wako.",
   "wphoto.saved": "Picha {n} zimehifadhiwa. Watu wako wa dharura wanaziona tu tahadhari ikitumwa.",
   "wphoto.retry": "Jaribu kuhifadhi picha tena",
+  "refresh.label": "Onyesha upya SafeNg",
   'contacts.relation': 'Uhusiano (si lazima)',
   'contacts.relationPlaceholder': 'Dada, rafiki…',
   'contacts.add': 'Ongeza mtu',

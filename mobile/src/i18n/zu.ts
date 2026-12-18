@@ -529,6 +529,7 @@ export const zu: Dict = {
   "wphoto.notSent": "Izithombe ezingu-{n} azikagcinwa. Hlola ukuxhumana kwakho.",
   "wphoto.saved": "Izithombe ezingu-{n} zigciniwe. Oxhumana nabo bazibona kuphela uma kuthunyelwa isexwayiso.",
   "wphoto.retry": "Zama ukugcina izithombe futhi",
+  "refresh.label": "Vuselela i-SafeNg",
   'contacts.relation': 'Ubudlelwano (akuphoqelekile)',
   'contacts.relationPlaceholder': 'Udadewethu, umngane…',
   'contacts.add': 'Engeza umuntu',

@@ -531,6 +531,7 @@ export const fr: Dict = {
   "wphoto.notSent": "{n} photo(s) pas encore enregistrée(s). Vérifiez votre connexion.",
   "wphoto.saved": "{n} photo(s) enregistrée(s). Vos contacts ne les voient que si une alerte est envoyée.",
   "wphoto.retry": "Réessayer d’enregistrer les photos",
+  "refresh.label": "Actualiser SafeNg",
   'contacts.relation': 'Lien (facultatif)',
   'contacts.relationPlaceholder': 'Sœur, ami…',
   'contacts.add': 'Ajouter le contact',
