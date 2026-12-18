@@ -571,6 +571,8 @@ export const sw: Dict = {
   "discreet.body": "Pakua programu kama \"Quiz\" ikiwa na aikoni rahisi inayoonyesha nyuma, ili SafeNg isionekane wazi kwenye skrini yako. iPhone hairuhusu aikoni zinazoonyesha nyuma, kwa hiyo huko ni ya kijivu.",
   "discreet.toggle": "Tumia aikoni ya siri",
   "discreet.reinstall": "Sasa ongeza programu kwenye skrini ya mwanzo. Ikiwa SafeNg tayari ipo, iondoe kwanza, kisha iongeze tena.",
+  "sos.recordingVideo": "Inarekodi video {time} · vipande {sent}/{total} vimetumwa",
+  "sos.quizCover": "Funika skrini kwa maswali (inaendelea kurekodi)",
   'contacts.relation': 'Uhusiano (si lazima)',
   'contacts.relationPlaceholder': 'Dada, rafiki…',
   'contacts.add': 'Ongeza mtu',

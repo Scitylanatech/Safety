@@ -2,6 +2,7 @@ import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder }
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { uploadAudioChunk } from '@/lib/api';
+import { startVideo, type VideoSession } from '@/lib/videoRecorder';
 import { getFix } from '@/lib/location';
 import { persistMedia } from '@/lib/media';
 import { sleep } from '@/lib/util';
@@ -15,6 +16,8 @@ const OPTIONS = recordingOptions();
 
 export type RecorderState = {
   status: 'idle' | 'denied' | 'recording' | 'stopped' | 'error';
+  /** What is being recorded: video with sound (web, when the camera is allowed) or sound only. */
+  mode?: 'video' | 'audio';
   elapsedMs: number;
   chunksRecorded: number;
   chunksUploaded: number;
@@ -22,7 +25,7 @@ export type RecorderState = {
 };
 
 /**
- * Records continuously in 20s chunks while `active`. Each chunk is kept on the device and,
+ * Records continuously in 20s chunks while `active`: video with sound where possible, otherwise sound only. Each chunk is kept on the device and,
  * when there is a server incident id, uploaded (with retries) for contacts to listen to.
  */
 export function useSosRecorder(active: boolean, incidentId: string | undefined, localFolder: string) {
@@ -36,7 +39,7 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
   });
   const incidentRef = useRef(incidentId);
   incidentRef.current = incidentId;
-  const queue = useRef<{ uri: string; index: number }[]>([]);
+  const queue = useRef<{ uri: string; index: number; video?: { ext: string; mime: string } }[]>([]);
   const draining = useRef(false);
 
   const drain = async () => {
@@ -49,7 +52,7 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
         for (let attempt = 0; attempt < 4 && !ok; attempt++) {
           try {
             const loc = await getFix({ fast: true, timeoutMs: 3000 });
-            await uploadAudioChunk(incidentRef.current, item.uri, item.index, loc);
+            await uploadAudioChunk(incidentRef.current, item.uri, item.index, loc, item.video);
             ok = true;
           } catch {
             await sleep(2000 * (attempt + 1));
@@ -76,7 +79,41 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
     const startedAt = Date.now();
     const tick = setInterval(() => setState((s) => ({ ...s, elapsedMs: Date.now() - startedAt })), 1000);
 
+    let video: VideoSession | null = null;
+    const save = async (temp: string, ext: string, kind?: { ext: string; mime: string }) => {
+      const i = index++;
+      // Timestamped so a restarted loop (e.g. after reopening the screen) never overwrites earlier evidence.
+      const uri = await persistMedia(temp, localFolder, `chunk-${Date.now()}-${String(i).padStart(3, '0')}.${ext}`).catch(() => temp);
+      queue.current.push({ uri, index: i, video: kind });
+      setState((s) => ({ ...s, chunksRecorded: s.chunksRecorded + 1, pendingUploads: queue.current.length }));
+      drain();
+    };
+
     (async () => {
+      // Video with sound first (web). If the camera is refused or fails, record sound only.
+      video = await startVideo().catch(() => null);
+      if (video && running) {
+        const v = video;
+        setState((s) => ({ ...s, status: 'recording', mode: 'video' }));
+        let failures = 0;
+        while (running && failures < 3) {
+          try {
+            const temp = await v.recordChunk(CHUNK_MS, () => running);
+            failures = 0;
+            await save(temp, v.ext, { ext: v.ext, mime: v.mime });
+          } catch {
+            failures++;
+            await sleep(500);
+          }
+        }
+        v.stop();
+        video = null;
+        if (!running) return;
+      } else if (video) {
+        video.stop();
+        return;
+      }
+
       const perm = await requestRecordingPermissionsAsync().catch(() => ({ granted: false }));
       if (!perm.granted) return setState((s) => ({ ...s, status: 'denied' }));
       await setAudioModeAsync({
@@ -85,7 +122,7 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
         allowsBackgroundRecording: true,
         shouldPlayInBackground: true,
       }).catch(() => {});
-      setState((s) => ({ ...s, status: 'recording' }));
+      setState((s) => ({ ...s, status: 'recording', mode: 'audio' }));
 
       while (running) {
         try {
@@ -94,15 +131,7 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
           for (let waited = 0; waited < CHUNK_MS && running; waited += 250) await sleep(250);
           await recorder.stop();
           const temp = recorder.uri;
-          if (temp) {
-            const i = index++;
-            const ext = recordingExt();
-            // Timestamped so a restarted loop (e.g. after reopening the screen) never overwrites earlier evidence.
-            const uri = await persistMedia(temp, localFolder, `chunk-${Date.now()}-${String(i).padStart(3, '0')}.${ext}`).catch(() => temp);
-            queue.current.push({ uri, index: i });
-            setState((s) => ({ ...s, chunksRecorded: s.chunksRecorded + 1, pendingUploads: queue.current.length }));
-            drain();
-          }
+          if (temp) await save(temp, recordingExt());
         } catch {
           setState((s) => ({ ...s, status: 'error' }));
           await sleep(1000); // e.g. mic briefly busy; try again
@@ -114,6 +143,7 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
     return () => {
       running = false;
       clearInterval(tick);
+      // A clip in progress finishes and is saved; the camera is closed by the loop above.
       setState((s) => ({ ...s, status: 'stopped' }));
     };
   }, [active, localFolder]);

@@ -14,7 +14,7 @@ import { privacyPage, termsPage } from './legal.js';
 import { readPlate } from './plate.js';
 import { alertNearby, logPhotoView, nearbyPage, nearbyRouter } from './nearby.js';
 import { hotspotMapPage, hotspotsRouter } from './hotspots.js';
-import { fixAudioFile, repairAudioFiles } from './audioType.js';
+import { fixAudioFile, fixVideoFile, repairAudioFiles } from './audioType.js';
 import { donateInfo } from './donate.js';
 import { startNewsletterSchedule, userFromUnsubscribe } from './newsletter.js';
 import { layout } from './pages.js';
@@ -396,7 +396,9 @@ app.post('/api/sos/:id/audio', rateLimit(240, 60 * 60_000), upload.single('audio
   if (!inc || !req.file) return res.status(404).json({ error: 'Not found' });
   const loc = parseLocation(parseJson(req.body.location));
   await db.update('incidents', inc.id, (i) => {
-    i.audio.push({ file: fixAudioFile(req.file.filename), at: Date.now() });
+    // SOS clips are video with sound when the phone allows the camera, otherwise sound only.
+    if (req.body.kind === 'video') i.audio.push({ file: fixVideoFile(req.file.filename), at: Date.now(), video: true });
+    else i.audio.push({ file: fixAudioFile(req.file.filename), at: Date.now() });
     if (loc) i.locations.push(loc);
   });
   res.json({ ok: true, count: inc.audio.length });
@@ -680,7 +682,8 @@ app.use(
     dotfiles: 'deny',
     maxAge: '1h',
     setHeaders: (res, file) => {
-      const type = AUDIO_TYPES[path.extname(file).toLowerCase()];
+      const lower = file.toLowerCase();
+      const type = lower.endsWith('.vid.mp4') ? 'video/mp4' : lower.endsWith('.vid.webm') ? 'video/webm' : AUDIO_TYPES[path.extname(lower)];
       if (type) res.setHeader('Content-Type', type);
     },
   }),

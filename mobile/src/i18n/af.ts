@@ -569,6 +569,8 @@ export const af: Dict = {
   "discreet.body": "Laai die app af as \"Quiz\" met 'n eenvoudige, deursigtige ikoon, sodat SafeNg nie opvallend op jou tuisskerm is nie. iPhones laat nie deursigtige ikone toe nie, so daar is dit grys.",
   "discreet.toggle": "Gebruik die diskrete ikoon",
   "discreet.reinstall": "Voeg nou die app by jou tuisskerm. As SafeNg reeds daar is, verwyder dit eers en voeg dit dan weer by.",
+  "sos.recordingVideo": "Neem video op {time} · {sent}/{total} snitte gestuur",
+  "sos.quizCover": "Bedek die skerm met 'n vasvra (neem steeds op)",
   'contacts.relation': 'Verhouding (opsioneel)',
   'contacts.relationPlaceholder': 'Suster, vriend…',
   'contacts.add': 'Voeg kontak by',

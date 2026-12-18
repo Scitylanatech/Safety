@@ -578,6 +578,8 @@ export const en = {
   "discreet.body": "Download the app as \"Quiz\" with a plain, see-through icon, so SafeNg is not obvious on your home screen. iPhones do not allow see-through icons, so there it is plain grey.",
   "discreet.toggle": "Use the discreet icon",
   "discreet.reinstall": "Now add the app to your home screen. If SafeNg is already there, remove it first, then add it again.",
+  "sos.recordingVideo": "Recording video {time} · {sent}/{total} clips sent",
+  "sos.quizCover": "Cover screen with a quiz (keeps recording)",
   'contacts.relation': 'Relationship (optional)',
   'contacts.relationPlaceholder': 'Sister, friend…',
   'contacts.add': 'Add contact',

@@ -30,7 +30,7 @@ ${iconLinks}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
   .grid figure{margin:0}.grid img{width:100%;border-radius:8px;display:block}
   figcaption,.muted{color:var(--muted);font-size:.85rem}
-  li{margin-bottom:8px} audio{width:100%}
+  li{margin-bottom:8px} audio{width:100%} video.clip{width:100%;max-width:480px;border-radius:10px;background:#000;display:block}
   @media (prefers-color-scheme:dark){a.btn{background:#3ee6b5;color:#0b1220}}
 </style></head><body><div class="brand">${markSvg(26)}safeng</div>${body}</body></html>`;
 }
@@ -85,7 +85,7 @@ export function incidentPage(inc, ride, watch) {
 
   ${missed && !inc.audio.length ? '' : `<section><h2>${esc(t('audio', { n: inc.audio.length }))}</h2>
     ${inc.audio.length ? `<ol>${inc.audio
-      .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio> <a href="/media/${esc(a.file)}" download>${esc(t('download'))}</a></li>`)
+      .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br>${mediaPlayer(a)} <a href="/media/${esc(a.file)}" download>${esc(t('download'))}</a></li>`)
       .join('')}</ol>` : `<p class="muted">${esc(t('waitingAudio'))}</p>`}
   </section>`}
 
@@ -121,4 +121,12 @@ export function ridePage(ride) {
   ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
   ${photosHtml(ride.photos, tr)}`;
   return layout(t('titleRide', { name: ride.name }), body, { lang: tr.lang });
+}
+
+/** An SOS clip: a video player for video with sound, an audio player for sound only. */
+export function mediaPlayer(a) {
+  const src = `/media/${esc(a.file)}`;
+  return a.video
+    ? `<video class="clip" controls playsinline preload="metadata" src="${src}#t=0.1"></video>`
+    : `<audio controls preload="none" src="${src}"></audio>`;
 }

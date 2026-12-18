@@ -35,12 +35,32 @@ export function fixAudioFile(name) {
   }
 }
 
+/** Rename an uploaded SOS video so it ends in .vid.mp4 or .vid.webm (served as video, played in a video player). */
+export function fixVideoFile(name) {
+  if (!name || name.includes('/') || name.includes('..')) return name;
+  const file = path.join(UPLOAD_DIR, name);
+  try {
+    const fd = fs.openSync(file, 'r');
+    const head = Buffer.alloc(16);
+    fs.readSync(fd, head, 0, 16, 0);
+    fs.closeSync(fd);
+    const kind = sniffAudio(head);
+    const ext = kind === 'm4a' || kind === '3gp' ? 'mp4' : kind === 'webm' ? 'webm' : null;
+    if (!ext) return name;
+    const fixed = `${path.basename(name, path.extname(name))}.vid.${ext}`;
+    if (fixed !== name) fs.renameSync(file, path.join(UPLOAD_DIR, fixed));
+    return fixed;
+  } catch {
+    return name;
+  }
+}
+
 /** One-off repair of recordings saved before files were checked (e.g. iPhone MP4 audio saved as .webm). */
 export async function repairAudioFiles() {
   let fixed = 0;
   for (const inc of db.all('incidents')) {
     if (!inc.audio?.length) continue;
-    const names = inc.audio.map((a) => fixAudioFile(a.file));
+    const names = inc.audio.map((a) => (a.video ? a.file : fixAudioFile(a.file)));
     const changed = names.filter((n, k) => n !== inc.audio[k].file).length;
     if (!changed) continue;
     fixed += changed;

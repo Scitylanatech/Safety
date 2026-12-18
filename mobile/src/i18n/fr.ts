@@ -571,6 +571,8 @@ export const fr: Dict = {
   "discreet.body": "Téléchargez l'app sous le nom « Quiz » avec une icône simple et transparente, pour que SafeNg ne se remarque pas sur votre écran d'accueil. L'iPhone n'accepte pas les icônes transparentes : elle y est grise.",
   "discreet.toggle": "Utiliser l'icône discrète",
   "discreet.reinstall": "Ajoutez maintenant l'app à votre écran d'accueil. Si SafeNg y est déjà, supprimez-la d'abord puis ajoutez-la à nouveau.",
+  "sos.recordingVideo": "Vidéo en cours {time} · {sent}/{total} extraits envoyés",
+  "sos.quizCover": "Couvrir l'écran avec un quiz (l'enregistrement continue)",
   'contacts.relation': 'Lien (facultatif)',
   'contacts.relationPlaceholder': 'Sœur, ami…',
   'contacts.add': 'Ajouter le contact',

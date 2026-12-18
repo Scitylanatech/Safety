@@ -569,6 +569,8 @@ export const sn: Dict = {
   "discreet.body": "Dhawunirodha app se\"Quiz\" ine aikoni yakapusa inoratidza kumashure, kuti SafeNg isaonekwe zviri pachena pasikirini yako. iPhone haibvumire aikoni dzinoratidza kumashure, saka ipapo ndeye grey.",
   "discreet.toggle": "Shandisa aikoni yakavanzika",
   "discreet.reinstall": "Zvino isa app pasikirini yako. Kana SafeNg yatovepo, ibvise kutanga, wozoiisa zvakare.",
+  "sos.recordingVideo": "Kurekodha vhidhiyo {time} · zvidimbu {sent}/{total} zvatumirwa",
+  "sos.quizCover": "Vhara sikirini nemibvunzo (inoramba ichirekodha)",
   'contacts.relation': 'Hukama (hazvimanikidzwe)',
   'contacts.relationPlaceholder': 'Hanzvadzi, shamwari…',
   'contacts.add': 'Wedzera munhu',

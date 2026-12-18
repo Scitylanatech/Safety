@@ -83,9 +83,13 @@ export function startSos(payload: {
   );
 }
 
-export async function uploadAudioChunk(incidentId: string, uri: string, index: number, location?: GeoPoint) {
+/** Uploads one SOS clip: sound only, or video with sound when `video` is given. */
+export async function uploadAudioChunk(incidentId: string, uri: string, index: number, location?: GeoPoint, video?: { ext: string; mime: string }) {
   const form = new FormData();
-  await appendMedia(form, 'audio', uri, `chunk-${index}.${recordingExt()}`, recordingExt() === 'webm' ? 'audio/webm' : 'audio/mp4');
+  if (video) {
+    await appendMedia(form, 'audio', uri, `chunk-${index}.${video.ext}`, video.mime);
+    form.append('kind', 'video');
+  } else await appendMedia(form, 'audio', uri, `chunk-${index}.${recordingExt()}`, recordingExt() === 'webm' ? 'audio/webm' : 'audio/mp4');
   if (location) form.append('location', JSON.stringify(location));
   return request<{ ok: true }>(`/api/sos/${incidentId}/audio`, { method: 'POST', body: form }, 60000);
 }

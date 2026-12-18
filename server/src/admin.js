@@ -32,6 +32,7 @@ import {
   verifyPassword,
 } from './adminAuth.js';
 import { listAppUsers } from './users.js';
+import { mediaPlayer } from './pages.js';
 import { FAMILY_EXTRA, MONTH, PLANS, PLAN_KEYS, findByPayCode, payAccount, planOf, priceFor, prices, setPayAccount, setPrices } from './plans.js';
 
 export const REPORT_STATUSES = {
@@ -167,7 +168,7 @@ ${head}
   textarea{width:100%;min-height:70px} button{cursor:pointer;background:var(--mint);border-color:var(--mint);color:var(--navy);font-weight:600}
   button.danger{background:var(--red);border-color:var(--red);color:#fff} button.plain{background:transparent;border-color:var(--border);color:var(--text)}
   form.inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-  audio{width:100%;max-width:420px} ul.notes{padding-left:18px} .notes li{margin-bottom:6px}
+  audio{width:100%;max-width:420px} video.clip{width:100%;max-width:480px;border-radius:10px;background:#000;display:block} ul.notes{padding-left:18px} .notes li{margin-bottom:6px}
   .thumb{width:44px;height:44px;object-fit:cover;border-radius:6px}
   a.act{display:inline-block;padding:4px 10px;border-radius:999px;border:1px solid var(--border);text-decoration:none;font-size:13px;font-weight:600;color:var(--text)}
   a.act.wa{background:#25d366;border-color:#25d366;color:#0b1220}
@@ -501,8 +502,8 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <form method="post" action="/admin/incidents/${esc(i.id)}/close" onsubmit="return confirm('Close this SOS?')"><button class="danger">Close incident</button></form>` : ''}
         </div>
       </div>
-      <h2>Audio recordings (${i.audio.length})</h2>
-      ${i.audio.length ? `<ol>${i.audio.map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio> <a href="/media/${esc(a.file)}" download class="muted">Download</a></li>`).join('')}</ol>` : '<p class="muted">No clips yet.</p>'}
+      <h2>Recordings (${i.audio.length}${i.audio.some((a) => a.video) ? ', video with sound' : ''})</h2>
+      ${i.audio.length ? `<ol>${i.audio.map((a) => `<li><span class="muted">${esc(time(a.at))}${a.video ? ' · 🎥 video' : ' · 🎙️ audio'}</span><br>${mediaPlayer(a)} <a href="/media/${esc(a.file)}" download class="muted">Download</a></li>`).join('')}</ol>` : '<p class="muted">No clips yet.</p>'}
       ${ride ? `<h2>Vehicle photos (ride ${ride.plate ? `· plate <b>${esc(ride.plate)}</b>` : ''})</h2>${photosHtml(ride.photos)}` : ''}
       ${watch?.photos?.length ? `<h2>Safety watch photos (${watch.photos.length})</h2>${photosHtml(watch.photos.map((p) => ({ ...p, label: [WATCH_PHOTO_KINDS[p.kind] || 'Photo', p.caption].filter(Boolean).join(': ') })))}` : ''}
       <h2>Location history (${i.locations.length})</h2>

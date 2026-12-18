@@ -25,19 +25,27 @@ export function HideScreenButton() {
         <Text style={{ fontSize: 16 }}>🙈</Text>
         <Text style={{ color: colors.text, fontWeight: '700' }}>{t('quiz.hide')}</Text>
       </Pressable>
-      <Modal visible={hidden} animationType="fade" onRequestClose={() => setHidden(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space(4), paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{t('quiz.coverTitle')}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t('quiz.done')} onPress={() => setHidden(false)} hitSlop={12}>
-              <Text style={{ color: colors.muted, fontWeight: '700' }}>{t('quiz.done')}</Text>
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={{ padding: space(4), width: '100%', maxWidth: 640, alignSelf: 'center' }}>
-            <QuizPlayer />
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
+      <QuizCover visible={hidden} onClose={() => setHidden(false)} />
     </>
+  );
+}
+
+/** A plain full-screen quiz with no SafeNg name: whatever is underneath keeps running. */
+export function QuizCover({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: space(4), paddingVertical: space(3), borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{t('quiz.coverTitle')}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('quiz.done')} onPress={onClose} hitSlop={12}>
+            <Text style={{ color: colors.muted, fontWeight: '700' }}>{t('quiz.done')}</Text>
+          </Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: space(4), width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+          <QuizPlayer />
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
   );
 }

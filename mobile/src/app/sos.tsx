@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Card, Chip, Field, H2, P, Screen } from '@/components/ui';
 import { useSosRecorder } from '@/hooks/useSosRecorder';
+import { QuizCover } from '@/components/QuizCover';
 import { resolveSos, setSosType } from '@/lib/api';
 import { useLang, useT } from '@/i18n';
 import { emergencyFor } from '@/lib/countries';
@@ -33,6 +34,16 @@ export default function SosScreen() {
 
   const active = !!incident && !incident.resolvedAt;
   const rec = useSosRecorder(active, incident?.serverId, `incidents/${incident?.id ?? 'pending'}`);
+
+  // As soon as recording starts, cover the screen with a plain quiz so an attacker doesn't see an SOS.
+  // Shown once per incident; "Done" brings the SOS screen back, and the button below covers it again.
+  const [quiz, setQuiz] = useState(false);
+  const coveredFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (rec.status !== 'recording' || !incident || incident.resolvedAt || coveredFor.current === incident.id) return;
+    coveredFor.current = incident.id;
+    setQuiz(true);
+  }, [rec.status, incident?.id, incident?.resolvedAt]);
 
   // Start a new incident if there isn't an unresolved one already.
   useEffect(() => {
@@ -192,7 +203,7 @@ export default function SosScreen() {
           label={
             rec.status === 'denied'
               ? t('sos.micDenied')
-              : t('sos.recording', { time: formatDuration(rec.elapsedMs), sent: rec.chunksUploaded, total: rec.chunksRecorded }) +
+              : t(rec.mode === 'video' ? 'sos.recordingVideo' : 'sos.recording', { time: formatDuration(rec.elapsedMs), sent: rec.chunksUploaded, total: rec.chunksRecorded }) +
                 (rec.pendingUploads ? t('sos.waitingNetwork', { count: rec.pendingUploads }) : '')
           }
         />
@@ -236,6 +247,7 @@ export default function SosScreen() {
         <Button title={t('sos.callStation', { name: station.name })} variant="secondary" onPress={() => Linking.openURL(`tel:${station.phone}`)} />
       ) : null}
 
+      <Button title={t('sos.quizCover')} variant="ghost" onPress={() => setQuiz(true)} />
       <Button title={t('sos.blackout')} variant="ghost" onPress={() => setHidden(true)} />
       <P muted style={{ textAlign: 'center' }}>{t('sos.blackoutHelp')}</P>
 
@@ -258,6 +270,7 @@ export default function SosScreen() {
       ) : (
         <Button title={t('sos.imSafe')} variant="ghost" onPress={() => setCancelling(true)} />
       )}
+      <QuizCover visible={quiz} onClose={() => setQuiz(false)} />
     </Screen>
   );
 }

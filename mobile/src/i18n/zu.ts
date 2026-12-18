@@ -569,6 +569,8 @@ export const zu: Dict = {
   "discreet.body": "Landa uhlelo njengo-\"Quiz\" ngesithonjana esilula esibonisa ngemuva, ukuze i-SafeNg ingabonakali kalula esikrinini sakho. I-iPhone ayivumeli izithonjana ezibonisa ngemuva, ngakho lapho singumpunga.",
   "discreet.toggle": "Sebenzisa isithonjana esifihlekile",
   "discreet.reinstall": "Manje engeza uhlelo esikrinini sakho sasekhaya. Uma i-SafeNg isivele ikhona, yisuse kuqala, bese uyengeza futhi.",
+  "sos.recordingVideo": "Iqopha ividiyo {time} · iziqeshana {sent}/{total} zithunyelwe",
+  "sos.quizCover": "Mboza isikrini ngemibuzo (iyaqhubeka iqopha)",
   'contacts.relation': 'Ubudlelwano (akuphoqelekile)',
   'contacts.relationPlaceholder': 'Udadewethu, umngane…',
   'contacts.add': 'Engeza umuntu',
