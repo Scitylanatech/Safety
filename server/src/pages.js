@@ -9,10 +9,10 @@ const esc = (s) =>
 
 const mapsUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
 
-function layout(title, body, { refresh, lang = 'en' } = {}) {
+export function layout(title, body, { refresh, lang = 'en', index = false } = {}) {
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
+${index ? '' : '<meta name="robots" content="noindex,nofollow">'}
 ${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
 <title>${esc(title)}</title>
 ${iconLinks}

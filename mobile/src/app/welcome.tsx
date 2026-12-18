@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Linking, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -110,6 +111,7 @@ export default function Welcome() {
           >
             {t('welcome.contact', { email: CONTACT_EMAIL })}
           </Text>
+          <LegalLinks style={{ marginTop: space(2) }} />
         </Animated.View>
       </ScrollView>
     </SafeAreaView>

@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useState } from 'react';
 import { ContactsEditor } from '@/components/ContactsEditor';
 import { EmailSignIn } from '@/components/EmailSignIn';
@@ -103,6 +104,7 @@ export default function Onboarding() {
       </Card>
 
       {touched && !valid ? <Banner tone="danger">{t('onb.missing')}</Banner> : null}
+      <LegalLinks agree />
       <Button title={t('onb.finish')} onPress={finish} disabled={touched && !valid} />
     </Screen>
   );

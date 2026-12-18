@@ -10,6 +10,7 @@ import { sendSms } from './sms.js';
 import { alertEmail, sendEmail } from './mail.js';
 import { cleanEmergency, cleanLang, cleanTz, smsFor } from './smsText.js';
 import { incidentPage, ridePage } from './pages.js';
+import { privacyPage, termsPage } from './legal.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
@@ -554,6 +555,9 @@ async function checkWatches() {
 }
 setInterval(checkWatches, Number(process.env.WATCH_CHECK_MS) || 30_000).unref();
 setTimeout(checkWatches, 5_000).unref();
+
+app.get('/privacy', (_req, res) => res.type('html').send(privacyPage()));
+app.get('/terms', (_req, res) => res.type('html').send(termsPage()));
 
 app.get('/i/:id', (req, res) => {
   const inc = db.get('incidents', req.params.id);

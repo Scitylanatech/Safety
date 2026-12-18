@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { LegalLinks } from '@/components/LegalLinks';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
@@ -134,6 +135,7 @@ export default function Settings() {
         <H2>{t('set.privacy')}</H2>
         <P muted>{t('set.privacyBody')}</P>
         <P muted>{t('set.server', { server: API_URL || t('set.thisWebsite') })}</P>
+        <LegalLinks style={{ textAlign: 'left', fontSize: 15 }} />
       </Card>
       <Card style={{ gap: space(1) }}>
         <H2>{t('set.contactTitle')}</H2>
