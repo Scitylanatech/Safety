@@ -5,7 +5,7 @@ import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
 import { NearbySync } from '@/components/NearbySync';
-import { RefreshButton } from '@/components/RefreshButton';
+import { PullToRefresh, RefreshButton } from '@/components/RefreshButton';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
 import '@/lib/mediaKeeper';
@@ -51,6 +51,7 @@ function BrandTitle() {
 function Root() {
   const { loaded } = useApp();
   const t = useT();
+  const pathname = usePathname();
   if (!loaded) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, justifyContent: 'center' }}>
@@ -63,6 +64,7 @@ function Root() {
       <CodeWordGuard />
       <UserSync />
       <NearbySync />
+      <PullToRefresh disabled={pathname === '/sos' || pathname === '/ride/new'} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.bg },
