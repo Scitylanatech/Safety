@@ -1,15 +1,17 @@
 import { VoiceStatus } from '@/components/VoiceStatus';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Banner, Button, Card, Chip, Field, H2, P, Screen, Toggle } from '@/components/ui';
-import { checkInWatch, endWatchOnServer, startWatchOnServer } from '@/lib/api';
+import { checkInWatch, endWatchOnServer, startWatchOnServer, uploadWatchPhotos } from '@/lib/api';
+import { persistMedia } from '@/lib/media';
+import { WatchPhotos, type NewWatchPhoto } from '@/components/WatchPhotos';
 import { useLang, useT, type T } from '@/i18n';
 import { emergencyFor } from '@/lib/countries';
 import { WATCH_SITUATIONS, checkinLabel, situationLabel } from '@/lib/emergency';
 import { CheckinChips } from '@/components/CheckinChips';
 import { getFix } from '@/lib/location';
-import type { Watch, WatchSituation } from '@/lib/types';
+import type { Watch, WatchPhoto, WatchSituation } from '@/lib/types';
 import { containsCodeWord, formatTime, uid } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
@@ -33,6 +35,30 @@ function useServerExtras() {
   return { lang, country: app.profile.country, emergency: { general: e.general, police: e.police } };
 }
 
+/** Copy a just-taken photo into the watch's own folder so it survives app restarts. */
+const keepPhoto = async (watchId: string, p: NewWatchPhoto): Promise<WatchPhoto> => ({
+  ...p,
+  uri: await persistMedia(p.uri, `watches/${watchId}`, `${p.id}.jpg`),
+  uploaded: false,
+});
+
+/** Send any photos the server doesn't have yet; marks them saved. Returns false if it couldn't. */
+function usePhotoSync() {
+  const app = useApp();
+  return async (watchId: string, serverId: string | undefined, photos: WatchPhoto[]) => {
+    const pending = photos.filter((p) => !p.uploaded);
+    if (!serverId || !pending.length) return !pending.length;
+    try {
+      await uploadWatchPhotos(serverId, pending);
+      const done = new Set(pending.map((p) => p.id));
+      app.updateWatchPhotos((list) => list.map((p) => (done.has(p.id) ? { ...p, uploaded: true } : p)), watchId);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+}
+
 export default function WatchScreen() {
   const app = useApp();
   const { watch } = app;
@@ -50,17 +76,22 @@ function StartWatch() {
   const [listening, setListening] = useState(true);
   const [notify, setNotify] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [shots, setShots] = useState<NewWatchPhoto[]>([]);
 
   const start = async () => {
     setBusy(true);
+    const id = uid();
+    const photos: WatchPhoto[] = [];
+    for (const s of shots) photos.push(await keepPhoto(id, s).catch(() => ({ ...s, uploaded: false })));
     const w: Watch = {
-      id: uid(),
+      id,
       createdAt: Date.now(),
       situation,
       note: note.trim() || undefined,
       listening,
       intervalMin: minutes,
       deadline: deadlineFrom(minutes),
+      photos,
     };
     // Start locally first so code word listening begins at once, whatever the network does.
     app.setWatch(w);
@@ -103,6 +134,8 @@ function StartWatch() {
         </P>
       </Card>
 
+      <WatchPhotos photos={shots} onAdd={(p) => setShots((s) => [...s, p])} onRemove={(id) => setShots((s) => s.filter((x) => x.id !== id))} />
+
       <Card>
         <Toggle label={t('watch.listen')} hint={t('watch.listenHint')} value={listening} onChange={setListening} />
         <Toggle label={t('watch.notify')} hint={t('watch.notifyHint')} value={notify} onChange={setNotify} />
@@ -123,6 +156,31 @@ function ActiveWatch({ watch }: { watch: Watch }) {
   const [minutes, setMinutes] = useState(watch.intervalMin);
   const [busy, setBusy] = useState<'checkin' | 'end' | 'retry'>();
   const [msg, setMsg] = useState<{ tone: 'success' | 'danger'; text: string }>();
+  const syncPhotos = usePhotoSync();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photos = watch.photos ?? [];
+  const unsent = photos.filter((p) => !p.uploaded).length;
+
+  const addPhoto = async (p: NewWatchPhoto) => {
+    const kept = await keepPhoto(watch.id, p).catch(() => ({ ...p, uploaded: false }));
+    app.updateWatchPhotos((list) => [...list, kept], watch.id);
+    await resendPhotos([...photos, kept]);
+  };
+  const sending = useRef(false);
+  const resendPhotos = async (list = photos) => {
+    if (sending.current) return;
+    sending.current = true;
+    setPhotoBusy(true);
+    setPhotoFailed(!(await syncPhotos(watch.id, watch.serverId, list)));
+    setPhotoBusy(false);
+    sending.current = false;
+  };
+  // Photos taken before the watch reached the server (or after it was restarted) go up as soon as it has an id.
+  useEffect(() => {
+    if (watch.serverId && unsent) resendPhotos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch.serverId]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15_000);
@@ -182,6 +240,8 @@ function ActiveWatch({ watch }: { watch: Watch }) {
       const fresh = { ...watch, deadline: deadlineFrom(watch.intervalMin) };
       const res = await startWatchOnServer(fresh, { name: app.profile.name, gender: app.profile.gender, contacts: app.contacts, notify: false, location, ...extras });
       app.updateWatch({ serverId: res.id, deadline: fresh.deadline, syncError: undefined }, watch.id);
+      // The new server watch has none of the photos yet: mark them unsent (the effect below sends them).
+      app.updateWatchPhotos((list) => list.map((p) => ({ ...p, uploaded: false })), watch.id);
     } catch {
       app.updateWatch({ syncError: 'Could not reach SafeNg' }, watch.id);
     }
@@ -217,6 +277,22 @@ function ActiveWatch({ watch }: { watch: Watch }) {
       ) : (
         <Banner tone="info">{t('watch.noTimerBanner')}</Banner>
       )}
+
+      <WatchPhotos
+        photos={photos}
+        onAdd={addPhoto}
+        busy={photoBusy}
+        status={
+          !photos.length
+            ? undefined
+            : unsent
+              ? photoBusy
+                ? t('wphoto.sending', { n: unsent })
+                : t('wphoto.notSent', { n: unsent })
+              : t('wphoto.saved', { n: photos.length })
+        }
+      />
+      {unsent && !photoBusy && (photoFailed || watch.serverId) ? <Button title={t('wphoto.retry')} variant="secondary" onPress={() => resendPhotos()} /> : null}
 
       <Button title={t('watch.raiseSos')} variant="danger" onPress={() => router.push({ pathname: '/sos', params: { trigger: 'button' } })} />
 

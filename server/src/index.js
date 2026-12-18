@@ -502,6 +502,34 @@ app.post('/api/watch/:id/end', rateLimit(60, 60 * 60_000), async (req, res) => {
   res.json({ ok: true });
 });
 
+// Photos taken during a watch: the building, the person they're meeting, a car, anything that identifies.
+// Kept on the server (so they survive if the phone is taken) and shown to contacts only if an alert goes out.
+const WATCH_PHOTO_KINDS = ['place', 'person', 'vehicle', 'other'];
+const MAX_WATCH_PHOTOS = 12;
+app.post('/api/watch/:id/photos', rateLimit(60, 60 * 60_000), upload.array('photos', 6), async (req, res) => {
+  const w = db.get('watches', req.params.id);
+  const drop = () => Promise.all((req.files || []).map((f) => fs.promises.unlink(f.path).catch(() => {})));
+  if (!w || w.endedAt) {
+    await drop();
+    return res.status(404).json({ error: 'Watch not found or already ended' });
+  }
+  const meta = parseJson(req.body.meta);
+  const info = Array.isArray(meta.photos) ? meta.photos : [];
+  const room = MAX_WATCH_PHOTOS - (w.photos?.length || 0);
+  const files = (req.files || []).slice(0, Math.max(0, room));
+  await Promise.all((req.files || []).slice(files.length).map((f) => fs.promises.unlink(f.path).catch(() => {})));
+  if (!files.length) return res.status(room > 0 ? 400 : 409).json({ error: room > 0 ? 'photos required' : 'photo_limit', max: MAX_WATCH_PHOTOS });
+  const added = files.map((f, i) => ({
+    file: f.filename,
+    kind: WATCH_PHOTO_KINDS.includes(info[i]?.kind) ? info[i].kind : 'other',
+    caption: cleanText(info[i]?.caption, 120) || undefined,
+    takenAt: Number(info[i]?.takenAt) || Date.now(),
+    location: parseLocation(info[i]?.location),
+  }));
+  const updated = await db.update('watches', w.id, (x) => void (x.photos = [...(x.photos || []), ...added]));
+  res.json({ ok: true, saved: added.length, total: updated.photos.length, max: MAX_WATCH_PHOTOS });
+});
+
 // A check-in after the alert went out: close that alert, tell contacts, and re-arm the timer.
 async function clearMissedAlert(w, req) {
   if (!w.alertedAt) return;

@@ -55,6 +55,20 @@ export type EmergencyType = 'one_chance' | 'kidnapping' | 'sexual_assault' | 'do
 
 export type WatchSituation = 'walking' | 'meeting' | 'home' | 'night_out' | 'travel' | 'other';
 
+/** What a safety watch photo shows: a building, the person they're meeting, a car, or anything else that identifies. */
+export type WatchPhotoKind = 'place' | 'person' | 'vehicle' | 'other';
+export type WatchPhoto = {
+  id: string;
+  kind: WatchPhotoKind;
+  caption?: string;
+  /** Persistent local uri (native file:// or web idb://). */
+  uri: string;
+  takenAt: number;
+  location?: GeoPoint;
+  /** Saved on the server (only then can contacts see it in an alert). */
+  uploaded?: boolean;
+};
+
 /** Safety watch: code word listening and a check-in timer for situations that aren't a ride. */
 export type Watch = {
   id: string;
@@ -66,6 +80,8 @@ export type Watch = {
   listening: boolean;
   /** When the person must next check in. Contacts are texted 5 minutes after this. */
   deadline?: number;
+  /** Photos of the place, person, vehicle or ID, shown to contacts if an alert goes out. */
+  photos?: WatchPhoto[];
   /** Chosen check-in interval in minutes (0 = no timer); reused for the next check-in. */
   intervalMin: number;
   lastCheckInAt?: number;

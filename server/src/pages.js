@@ -94,6 +94,10 @@ export function incidentPage(inc, ride, watch) {
     ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
     ${photosHtml(ride.photos, tr)}</section>` : ''}
 
+  ${watch?.photos?.length ? `<section><h2>${esc(t('watchPhotos'))}</h2>
+    <details><summary class="btn">${esc(t('showPhotos', { n: watch.photos.length }))}</summary>
+    ${photosHtml(watch.photos.map((p) => ({ ...p, label: [t(`wkind.${p.kind}`), p.caption].filter(Boolean).join(': ') })), tr)}</details></section>` : ''}
+
   ${inc.locations.length > 1 ? `<section><h2>${esc(t('history'))}</h2><ol>${inc.locations
     .slice()
     .reverse()

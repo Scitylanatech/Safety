@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
 import { getLang } from '@/i18n/locale';
-import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, PlanInfo, Report, Ride, Station, Watch } from './types';
+import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, PlanInfo, Report, Ride, Station, Watch, WatchPhoto } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' ? '' : 'http://localhost:4000')).replace(/\/$/, '');
@@ -171,6 +171,14 @@ export const startWatchOnServer = (
 
 export const checkInWatch = (serverId: string, deadline: number | undefined, location?: GeoPoint) =>
   request<{ ok: true; deadline: number | null }>(`/api/watch/${serverId}/checkin`, json({ deadline, location }), 12000);
+
+/** Save watch photos on the server, so contacts see them if an alert goes out (and they survive if the phone is taken). */
+export async function uploadWatchPhotos(serverId: string, photos: WatchPhoto[]) {
+  const form = new FormData();
+  form.append('meta', JSON.stringify({ photos: photos.map((p) => ({ kind: p.kind, caption: p.caption, takenAt: p.takenAt, location: p.location })) }));
+  for (const [i, p] of photos.entries()) await appendMedia(form, 'photos', p.uri, photoName(i), 'image/jpeg');
+  return request<{ ok: true; saved: number; total: number; max: number }>(`/api/watch/${serverId}/photos`, { method: 'POST', body: form }, 60000);
+}
 
 export const endWatchOnServer = (serverId: string) => request(`/api/watch/${serverId}/end`, json({}), 12000);
 

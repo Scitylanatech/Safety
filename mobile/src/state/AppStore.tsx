@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { deleteMediaFolder } from '@/lib/media';
-import type { Account, Contact, Incident, Profile, Report, Ride, Watch } from '@/lib/types';
+import type { Account, Contact, Incident, Profile, Report, Ride, Watch, WatchPhoto } from '@/lib/types';
 import { uid } from '@/lib/util';
 
 export const MIN_CONTACTS = 3;
@@ -37,6 +37,8 @@ type Store = State & {
   setWatch: (w: Watch | undefined) => void;
   /** Patch the current watch; pass watchId to ignore the patch if the watch has since been replaced. */
   updateWatch: (patch: Partial<Watch>, watchId?: string) => void;
+  /** Change the watch's photo list from its latest value (safe while uploads are running). */
+  updateWatchPhotos: (fn: (photos: WatchPhoto[]) => WatchPhoto[], watchId: string) => void;
   setIncident: (i: Incident | undefined) => void;
   updateIncident: (patch: Partial<Incident>) => void;
   saveReport: (r: Report) => void;
@@ -90,6 +92,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setWatch: (watch) => patch(() => ({ watch })),
       updateWatch: (p, watchId) =>
         patch((s) => (s.watch && (!watchId || s.watch.id === watchId) ? { watch: { ...s.watch, ...p } } : {})),
+      updateWatchPhotos: (fn, watchId) =>
+        patch((s) => (s.watch && s.watch.id === watchId ? { watch: { ...s.watch, photos: fn(s.watch.photos ?? []) } } : {})),
       setIncident: (incident) => patch(() => ({ incident })),
       updateIncident: (p) => patch((s) => (s.incident ? { incident: { ...s.incident, ...p } } : {})),
       saveReport: (r) => patch((s) => ({ reports: [r, ...s.reports.filter((x) => x.id !== r.id)] })),

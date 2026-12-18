@@ -86,6 +86,7 @@ const maskPhone = (p) => String(p).replace(/^(\+?\d{4})\d+(\d{4})$/, '$1••�
 const maskEmail = (e) => String(e).replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
 const PLATFORM_LABELS = { android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' };
 
+const WATCH_PHOTO_KINDS = { place: 'Building / place', person: 'Person', vehicle: 'Vehicle', other: 'Identification' };
 const naira = (n) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
 /** Plan badge, with "until" when paid. Family cover shows as Gold (family). */
 function planBadge(u, withDate = false) {
@@ -502,6 +503,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       <h2>Audio recordings (${i.audio.length})</h2>
       ${i.audio.length ? `<ol>${i.audio.map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio></li>`).join('')}</ol>` : '<p class="muted">No clips yet.</p>'}
       ${ride ? `<h2>Vehicle photos (ride ${ride.plate ? `· plate <b>${esc(ride.plate)}</b>` : ''})</h2>${photosHtml(ride.photos)}` : ''}
+      ${watch?.photos?.length ? `<h2>Safety watch photos (${watch.photos.length})</h2>${photosHtml(watch.photos.map((p) => ({ ...p, label: [WATCH_PHOTO_KINDS[p.kind] || 'Photo', p.caption].filter(Boolean).join(': ') })))}` : ''}
       <h2>Location history (${i.locations.length})</h2>
       ${i.locations.length ? `<table><thead><tr><th>Time</th><th>Location</th></tr></thead><tbody>${i.locations
         .slice()
