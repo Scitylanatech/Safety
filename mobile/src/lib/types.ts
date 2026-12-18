@@ -122,6 +122,8 @@ export type Account = {
   backupAt?: number;
   /** The plan, as the server last reported it. */
   plan?: PlanInfo;
+  /** Morning prayer email on (signed-in users; the server's value). */
+  newsletter?: boolean;
 };
 
 export type PlanKey = 'free' | 'silver' | 'gold';

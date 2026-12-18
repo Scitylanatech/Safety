@@ -1,6 +1,7 @@
 // App users: anonymous registration per install (for counting), optional sign-in by emailed
 // code (or Google),
 // and a backup of name + SOS contacts for signed-in users. The code word is never stored.
+import { cleanTz } from './smsText.js';
 import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
@@ -51,6 +52,7 @@ const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\
 const publicUser = (u) => ({
   id: u.id,
   plan: planForApp(u),
+  newsletter: !u.newsletterOff,
   email: u.email || u.google?.email,
   google: u.google ? { email: u.google.email, name: u.google.name, picture: u.google.picture } : undefined,
 });
@@ -108,7 +110,7 @@ export function usersRouter(rateLimit) {
 
   // Called by the app on open. Creates the user on first launch, then just updates "last seen".
   r.post('/users/register', rateLimit(60, 60 * 60_000), async (req, res) => {
-    const { installId, name, gender, platform, contactsCount, appVersion } = req.body || {};
+    const { installId, name, gender, platform, contactsCount, appVersion, tz } = req.body || {};
     if (!isInstallId(installId)) return res.status(400).json({ error: 'installId required' });
     const fields = {
       name: clean(name, 60) || undefined,
@@ -116,6 +118,7 @@ export function usersRouter(rateLimit) {
       platform: PLATFORMS.includes(platform) ? platform : 'unknown',
       contactsCount: Math.max(0, Math.min(5, Number(contactsCount) || 0)),
       appVersion: clean(appVersion, 20) || undefined,
+      tz: cleanTz(tz) || undefined, // for the morning email at the person's own 7 am
       lastSeenAt: Date.now(),
     };
     let user = findByInstall(installId);
@@ -220,6 +223,15 @@ export function usersRouter(rateLimit) {
       u.emailVerifiedAt ??= Date.now();
     });
     res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: user.backup || null });
+  });
+
+  // Morning prayer email on/off.
+  r.put('/users/newsletter', rateLimit(60, 60 * 60_000), async (req, res) => {
+    const user = await userFromToken(req);
+    if (!user) return res.status(401).json({ error: 'Not registered' });
+    const on = req.body?.on !== false;
+    await db.update('users', user.id, (u) => void (on ? delete u.newsletterOff : (u.newsletterOff = true)));
+    res.json({ newsletter: on });
   });
 
   // Back up name + SOS contacts (signed-in users only).

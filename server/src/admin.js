@@ -1,5 +1,8 @@
 // SafeNg admin dashboard: server-rendered, with individual admin accounts and roles.
 // Mounted at /admin. Sees live SOS incidents, crime reports, rides and a hotspot map.
+import { sendEmail } from './mail.js';
+import { donateInfo } from './donate.js';
+import { eligibleUsers, morningEmail, runNewsletter, saveSettings, settings as newsletterSettings } from './newsletter.js';
 import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
@@ -111,6 +114,8 @@ const NAV = [
   ['/admin/app-users', 'App users', 'viewer'],
   ['/admin/rides', 'Rides', 'viewer'],
   ['/admin/payments', 'Payments', 'responder'],
+  ['/admin/donations', 'Donations', 'responder'],
+  ['/admin/newsletter', 'Newsletter', 'admin'],
   ['/admin/map', 'Hotspot map', 'viewer'],
   ['/admin/users', 'Admins', 'admin'],
   ['/admin/audit', 'Activity log', 'admin'],
@@ -891,6 +896,109 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <td>${esc(PLANS[p.plan]?.name || p.plan)} × ${p.months}</td><td>${naira(p.amount)}</td><td>${esc(p.ref || '')}</td><td>${esc(p.by || '')}</td></tr>`)
         .join('')}</tbody></table>` : '<p class="muted">No payments recorded yet.</p>'}`,
     });
+  });
+
+  // --- donations ---
+  r.get('/donations', requireRole('responder'), (req, res) => {
+    const rows = db.all('donations').sort((a, b) => b.at - a.at);
+    const sum = (list) => list.reduce((n, d) => n + d.amount, 0);
+    const d = donateInfo();
+    const canRecord = can(res.locals.user, 'admin');
+    page(res, {
+      title: 'Donations',
+      active: '/admin/donations',
+      body: `<h1>Donations</h1>${flash(res)}
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><span class="muted">This month</span><b>${naira(sum(rows.filter((x) => x.at >= monthStart())))}</b></div>
+        <div class="stat"><span class="muted">All time</span><b>${naira(sum(rows))}</b></div>
+        <div class="stat"><span class="muted">Donations</span><b>${rows.length}</b></div>
+      </div>
+      <p class="muted">Shown to users in the app (Settings → Support SafeNg) and in the morning email: <b>${esc(d.bank)}</b> · ${esc(d.accountNumber)} · ${esc(d.accountName)} · SWIFT ${esc(d.swift)}.</p>
+      ${canRecord ? `<h2>Record a donation</h2>
+      <form method="post" action="/admin/donations" class="inline">
+        <input name="name" placeholder="Donor name (or Anonymous)" maxlength="80">
+        <input name="amount" inputmode="numeric" placeholder="Amount ₦" required>
+        <input name="ref" placeholder="Bank reference" maxlength="80">
+        <input name="note" placeholder="Note (optional)" maxlength="200">
+        <button>Record donation</button>
+      </form>` : ''}
+      <h2>Received (${rows.length})</h2>
+      ${rows.length ? `<table><thead><tr><th>Recorded</th><th>Donor</th><th>Amount</th><th>Reference</th><th>Note</th><th>By</th></tr></thead><tbody>${rows
+        .slice(0, 500)
+        .map((x) => `<tr><td>${esc(time(x.at))}</td><td><b>${esc(x.name || 'Anonymous')}</b></td><td>${naira(x.amount)}</td><td>${esc(x.ref || '')}</td><td>${esc(x.note || '')}</td><td>${esc(x.by || '')}</td></tr>`)
+        .join('')}</tbody></table>` : '<p class="muted">No donations recorded yet.</p>'}`,
+    });
+  });
+
+  r.post('/donations', requireRole('admin'), async (req, res) => {
+    const amount = Math.round(Number(String(req.body.amount || '').replace(/[^\d.]/g, '')));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100_000_000) return res.redirect(`/admin/donations?err=${encodeURIComponent('Enter the amount in naira, e.g. 5000.')}`);
+    const id = crypto.randomBytes(6).toString('base64url');
+    const name = String(req.body.name || '').trim().slice(0, 80) || undefined;
+    await db.put('donations', id, {
+      id,
+      at: Date.now(),
+      amount,
+      name,
+      ref: String(req.body.ref || '').trim().slice(0, 80) || undefined,
+      note: String(req.body.note || '').trim().slice(0, 200) || undefined,
+      by: res.locals.user.name,
+      byId: res.locals.user.id,
+    });
+    await audit(res.locals.user, 'recorded donation', `donation ${id}`, `${name || 'Anonymous'} ${naira(amount)}`);
+    res.redirect(`/admin/donations?ok=${encodeURIComponent(`Donation recorded: ${naira(amount)}. Thank you, ${name || 'Anonymous'}!`)}`);
+  });
+
+  // --- morning newsletter ---
+  r.get('/newsletter', requireRole('admin'), async (req, res) => {
+    const s = newsletterSettings();
+    const preview = await morningEmail({ id: 'preview', name: res.locals.user.name });
+    const history = s.history || [];
+    page(res, {
+      title: 'Newsletter',
+      active: '/admin/newsletter',
+      body: `<h1>Morning newsletter</h1>${flash(res)}
+      <div class="stats" style="margin-bottom:16px">
+        <div class="stat"><span class="muted">Status</span><b>${s.paused ? 'Paused' : 'On'}</b></div>
+        <div class="stat"><span class="muted">Sends at</span><b>${s.hour}:00 local</b></div>
+        <div class="stat"><span class="muted">People per day</span><b>${s.count}</b></div>
+        <div class="stat"><span class="muted">Can receive</span><b>${eligibleUsers().length}</b></div>
+      </div>
+      <p class="muted">Every day ${s.count} signed-in users worldwide (people emailed least recently first) get a prayer, a reminder to stay alert and report crime, a safety tip, a tip from each continent and how to donate, at ${s.hour}:00 in their own time zone. Users can unsubscribe in the email or in Settings. ${s.batchDay ? `Today (${esc(s.batchDay)} UTC): ${(s.batch || []).length} picked, ${(s.batchSent || []).length} done so far.` : 'Not started yet.'}</p>
+      <div class="row" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+        <form method="post" action="/admin/newsletter/${s.paused ? 'resume' : 'pause'}"><button${s.paused ? '' : ' class="plain"'}>${s.paused ? 'Resume' : 'Pause'}</button></form>
+        <form method="post" action="/admin/newsletter/test"><button class="plain">Send me a test</button></form>
+        <form method="post" action="/admin/newsletter/send" onsubmit="return confirm('Send today\'s newsletter to ${s.count} people now?')"><button>Send today's now</button></form>
+      </div>
+      <h2>Today's email</h2>
+      <div class="card"><p><b>${esc(preview.subject)}</b></p><p><i>${esc(preview.prayer)}</i></p><p class="muted">Tip: ${esc(preview.tip)}</p><p class="muted">${preview.world.map((w) => `<b>${esc(w.continent)}:</b> ${esc(w.tip)}`).join('<br>')}</p></div>
+      <h2>Sent (${history.length})</h2>
+      ${history.length ? `<table><thead><tr><th>Day (UTC)</th><th>Sent</th><th>Failed</th><th>Could receive</th><th>By</th></tr></thead><tbody>${history
+        .map((h) => `<tr><td>${esc(h.day)}</td><td>${h.sent}</td><td>${h.failed}</td><td>${h.eligible}</td><td>${esc(h.by || `Schedule${h.picked != null ? ` (${h.picked} picked)` : ''}`)}</td></tr>`)
+        .join('')}</tbody></table>` : '<p class="muted">Nothing sent yet.</p>'}`,
+    });
+  });
+  r.post('/newsletter/:action', requireRole('admin'), async (req, res) => {
+    const a = req.params.action;
+    if (a === 'pause' || a === 'resume') {
+      await saveSettings({ paused: a === 'pause' });
+      await audit(res.locals.user, `${a}d morning newsletter`, 'newsletter', '');
+      return res.redirect(`/admin/newsletter?ok=${encodeURIComponent(a === 'pause' ? 'Paused.' : 'Resumed.')}`);
+    }
+    if (a === 'test') {
+      try {
+        await sendEmail({ to: res.locals.user.email, ...(await morningEmail({ id: 'preview', name: res.locals.user.name })) });
+        return res.redirect(`/admin/newsletter?ok=${encodeURIComponent(`Test sent to ${res.locals.user.email}.`)}`);
+      } catch (e) {
+        return res.redirect(`/admin/newsletter?err=${encodeURIComponent(`Couldn't send: ${e.message}`)}`);
+      }
+    }
+    if (a === 'send') {
+      const run = await runNewsletter({ by: res.locals.user.name });
+      await audit(res.locals.user, 'sent morning newsletter now', 'newsletter', `${run.sent} sent`);
+      return res.redirect(`/admin/newsletter?ok=${encodeURIComponent(`Sent to ${run.sent} people${run.failed ? `, ${run.failed} failed` : ''}.`)}`);
+    }
+    res.status(404).send('Not found');
   });
 
   // --- rides ---

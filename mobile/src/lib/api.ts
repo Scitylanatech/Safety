@@ -109,6 +109,12 @@ export const getNearbyKey = () => request<{ publicKey: string; km: number }>('/a
 export const setNearby = (token: string, body: { on: boolean; lat?: number; lng?: number; lang?: Lang; subscription?: unknown }) =>
   request<NearbyState>('/api/nearby', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
 
+// ---------- donations & morning email ----------
+export type DonateInfo = { bank: string; accountNumber: string; accountName: string; swift: string; usdAccount?: string; whatsapp?: string; email?: string };
+export const getDonateInfo = () => request<DonateInfo>('/api/donate', { method: 'GET' });
+export const setNewsletter = (token: string, on: boolean) =>
+  request<{ newsletter: boolean }>('/api/users/newsletter', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ on }) });
+
 // ---------- test SOS ----------
 export type SosTestInfo = { left: number; max: number; nextAt: number | null };
 export type SosTestResult = SosTestInfo & { sent: number; texted: number; emailed: number; self?: boolean; message: string };
@@ -185,9 +191,9 @@ export async function submitReport(r: Report, name: string) {
 }
 
 // ---------- app users & Google sign-in ----------
-type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile; plan?: PlanInfo } };
+type UserResponse = { userId: string; token: string; user: { id: string; email?: string; google?: GoogleProfile; plan?: PlanInfo; newsletter?: boolean } };
 /** The account fields to store from a register / sign-in / sign-out answer. */
-export const accountFrom = (r: UserResponse) => ({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google, plan: r.user.plan });
+export const accountFrom = (r: UserResponse) => ({ userId: r.userId, token: r.token, email: r.user.email, google: r.user.google, plan: r.user.plan, newsletter: r.user.newsletter });
 
 export type PaymentInfo = {
   prices: { silver: number; gold: number };
@@ -202,7 +208,7 @@ export type SignInResult = UserResponse & { backup: Backup | null };
 export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);
 
 export const registerUser = (body: { installId: string; name: string; gender?: Gender; platform: string; contactsCount: number; appVersion?: string }) =>
-  request<UserResponse>('/api/users/register', json(body), 10000);
+  request<UserResponse>('/api/users/register', json({ ...body, tz: timeZone() }), 10000);
 
 export const startEmailSignIn = (email: string, installId: string) =>
   request<{ ok: true; resendIn: number; expiresIn: number }>('/api/auth/email/start', json({ email, installId }), 20000);

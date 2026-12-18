@@ -13,6 +13,9 @@ import { incidentPage, ridePage } from './pages.js';
 import { privacyPage, termsPage } from './legal.js';
 import { readPlate } from './plate.js';
 import { alertNearby, logPhotoView, nearbyPage, nearbyRouter } from './nearby.js';
+import { donateInfo } from './donate.js';
+import { startNewsletterSchedule, userFromUnsubscribe } from './newsletter.js';
+import { layout } from './pages.js';
 import { nearestStations } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
@@ -569,6 +572,7 @@ async function checkWatches() {
 }
 setInterval(checkWatches, Number(process.env.WATCH_CHECK_MS) || 30_000).unref();
 setTimeout(checkWatches, 5_000).unref();
+startNewsletterSchedule();
 
 // A nearby helper's view of an SOS (rough area only). Car photos on request, signed-in helpers only, logged.
 app.get('/near/:token', (req, res) => {
@@ -584,6 +588,23 @@ app.post('/near/:token/photos', rateLimit(30, 60 * 60_000), async (req, res) => 
   if (!inc) return res.status(404).send('Not found');
   const ok = await logPhotoView(req.params.token);
   res.type('html').send(nearbyPage(req.params.token, { showPhotos: ok, ride: inc.rideId && db.get('rides', inc.rideId) }));
+});
+
+app.get('/api/donate', (_req, res) => res.json(donateInfo()));
+
+// Morning newsletter unsubscribe. A button (POST), so email link scanners can't unsubscribe people by accident.
+const unsubPage = (msg, form = '') => layout('SafeNg emails', `<h1>SafeNg morning emails</h1><p>${msg}</p>${form}<p class="muted"><a href="/">SafeNg home</a></p>`);
+app.get('/newsletter/unsubscribe/:token', async (req, res) => {
+  const u = await userFromUnsubscribe(req.params.token);
+  if (!u) return res.status(404).type('html').send(unsubPage('This link is not valid.'));
+  if (u.newsletterOff) return res.type('html').send(unsubPage("You're unsubscribed. You won't get morning emails any more."));
+  res.type('html').send(unsubPage('Stop the morning prayer and safety tip emails?', `<form method="post"><button class="btn" style="border:0;font:inherit;cursor:pointer;padding:10px 14px;border-radius:8px;background:#0e1a2b;color:#fff">Unsubscribe</button></form><p class="muted">SOS alerts and sign-in codes are not affected.</p>`));
+});
+app.post('/newsletter/unsubscribe/:token', async (req, res) => {
+  const u = await userFromUnsubscribe(req.params.token);
+  if (!u) return res.status(404).type('html').send(unsubPage('This link is not valid.'));
+  await db.update('users', u.id, (x) => void (x.newsletterOff = true));
+  res.type('html').send(unsubPage("Done. You won't get morning emails any more. You can switch them back on in SafeNg → Settings."));
 });
 
 app.get('/privacy', (_req, res) => res.type('html').send(privacyPage()));

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, H2, P, Screen } from '@/components/ui';
@@ -117,6 +118,11 @@ export default function PlansScreen() {
         <Button title={t('plan.checkPaid')} variant="secondary" onPress={check} loading={checking} />
         {checkMsg ? <Banner tone={checkMsg.tone}>{checkMsg.text}</Banner> : null}
       </Card>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/donate')}>
+        <P muted>
+          {t('plan.donateLink')} <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('set.supportGo')}</Text>
+        </P>
+      </Pressable>
     </Screen>
   );
 }

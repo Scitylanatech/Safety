@@ -3,7 +3,7 @@ import { NearbyCard } from '@/components/NearbyCard';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
-import { Banner, Button, Card, Field, H2, P, Screen } from '@/components/ui';
+import { Banner, Button, Card, Field, H2, P, Screen, Toggle } from '@/components/ui';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { GenderPicker } from '@/components/GenderPicker';
 import { ShareCard } from '@/components/ShareCard';
@@ -13,7 +13,7 @@ import { LanguageCountry } from '@/components/LanguageCountry';
 import { useT } from '@/i18n';
 import type { Key } from '@/i18n/en';
 import { usePlan } from '@/lib/plan';
-import { accountFrom, API_URL, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
+import { accountFrom, API_URL, setNewsletter, signInWithGoogle, signOutGoogle, type SignInResult } from '@/lib/api';
 import { formatTime } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
@@ -28,6 +28,18 @@ export default function Settings() {
   const [saved, setSaved] = useState(false);
   const { account } = app;
   const [authBusy, setAuthBusy] = useState(false);
+  const [newsMsg, setNewsMsg] = useState<string>();
+  const toggleNewsletter = async (on: boolean) => {
+    if (!account.token) return;
+    setNewsMsg(undefined);
+    app.setAccount({ newsletter: on });
+    try {
+      app.setAccount({ newsletter: (await setNewsletter(account.token, on)).newsletter });
+    } catch {
+      app.setAccount({ newsletter: !on });
+      setNewsMsg(t('test.offline'));
+    }
+  };
   const [authMsg, setAuthMsg] = useState<string>();
 
   // Already set up on this phone, so keep local contacts; they get backed up automatically.
@@ -107,6 +119,14 @@ export default function Settings() {
         {plan.payCode ? <P muted>{t('plan.settingsBody', { code: plan.payCode })}</P> : null}
       </Card>
 
+      <Card onPress={() => router.push('/donate')} style={{ gap: space(1) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <H2>{t('set.supportTitle')} 💚</H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('set.supportGo')}</Text>
+        </View>
+        <P muted>{t('set.supportBody')}</P>
+      </Card>
+
       <Button title={t('set.manageContacts')} variant="secondary" onPress={() => router.push('/contacts')} />
 
       <InstallButton card />
@@ -118,6 +138,8 @@ export default function Settings() {
           <>
             <P>{t('set.verified', { email: account.email })}</P>
             <P muted>{account.backupAt ? t('set.backedUpAt', { time: formatTime(account.backupAt) }) : t('set.backedUp')}</P>
+            <Toggle label={t('set.newsletter')} hint={t('set.newsletterHint')} value={account.newsletter !== false} onChange={toggleNewsletter} />
+            {newsMsg ? <Banner tone="danger">{newsMsg}</Banner> : null}
             <Button title={t('set.signOut')} variant="ghost" onPress={onSignOut} loading={authBusy} />
           </>
         ) : (

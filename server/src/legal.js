@@ -47,6 +47,8 @@ export function privacyPage() {
   <tr><td>Email address and, if you use Google sign-in, your Google name and picture</td><td>When you sign in</td><td>To sign you in, back up your contacts, and email you a copy of your own alerts</td></tr>
   <tr><td>A random install ID, device type (web, Android or iPhone), language, country, time zone and when you last opened the app</td><td>When the app starts</td><td>To run your account, send alerts in your language with your local emergency number and time, and count how many people use SafeNg</td></tr>
   <tr><td>If you join "Help people near me": your approximate location (to about 100 m) and a notification address for your browser</td><td>While SafeNg is open on your device, about every 10 minutes, until you switch it off</td><td>To alert you when someone within 5 km raises an SOS. It is never shown to other users. Switching it off deletes your saved location</td></tr>
+  <tr><td>Morning emails: when we last sent you one, and whether you turned them off</td><td>If you sign in with an email</td><td>Each day a few signed-in users get a short prayer, safety reminders and tips, and how to donate. You can turn this off in Settings or with the link in any morning email</td></tr>
+  <tr><td>Donations: the name, amount, date and bank reference you give us</td><td>When you donate and tell us about it</td><td>To thank you and keep our accounts. Donating is optional and gives no extra features</td></tr>
   <tr><td>Your plan and payment records (amount, date and reference)</td><td>When you pay for Silver or Gold</td><td>To give you the features you paid for. We do not receive or store bank card details</td></tr>
 </table>
 <p><b>Your code phrase</b> for voice alerts is stored only on your phone and is never sent to us. To listen for it, the app uses your phone's or browser's speech recognition. Some browsers (for example Chrome) and phones process speech on their maker's servers under that company's own privacy policy. SafeNg does not receive or keep what is heard.</p>
@@ -109,7 +111,7 @@ export function termsPage() {
 <p>These terms are an agreement between you and <b>Scitylana Limited</b> ("we", "us"), which runs SafeNg. By using the SafeNg app or website you agree to them. If you don't agree, please don't use SafeNg.</p>
 
 <h2>1. SafeNg is not an emergency service</h2>
-<p><b>SafeNg does not replace the police, ambulance or other emergency services.</b> If you are in danger and can do so safely, call your local emergency number (in Nigeria 112, or 199 for police). SafeNg alerts people you choose, and our team may try to help, but we cannot promise that anyone will respond, or respond in time.</p>
+<p><b>SafeNg does not replace the police, ambulance or other emergency services.</b> If you are in danger and can do so safely, call your local emergency number (for example 112 in Nigeria and the EU, 911 in North America, 999 in the UK, 000 in Australia). SafeNg alerts people you choose, and our team may try to help, but we cannot promise that anyone will respond, or respond in time.</p>
 
 <h2>2. Alerts can fail</h2>
 <p>SafeNg depends on your phone, its battery, mobile network, internet connection, GPS, browser and app permissions, and on text-message and email providers. Messages may be late, blocked, marked as spam or not delivered at all, and locations may be wrong. Voice alerts may not hear your code phrase, and on the web they only work while SafeNg is open on screen. Please test SafeNg (for example with Test SOS) and don't rely on it as your only way to get help.</p>
