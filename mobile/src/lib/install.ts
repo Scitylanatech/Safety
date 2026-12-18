@@ -32,6 +32,8 @@ if (web) {
 const ua = () => (web ? navigator.userAgent : '');
 const isIos = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && navigator.maxTouchPoints > 1);
 const isAndroid = () => /Android/.test(ua());
+/** Chrome on any device (CriOS is Chrome on iPhone). Not Edge, Samsung Internet or Opera, which also say "Chrome". */
+const isChrome = () => /CriOS|Chrome\//.test(ua()) && !/Edg|SamsungBrowser|OPR|OPiOS|EdgiOS/.test(ua());
 const isStandalone = () =>
   web && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
@@ -41,6 +43,7 @@ export type InstallState = {
   /** The browser can show its own install dialog. */
   canPrompt: boolean;
   device: 'ios' | 'android' | 'desktop';
+  chrome: boolean;
   prompt: () => Promise<boolean>;
 };
 
@@ -55,6 +58,7 @@ export function useInstall(): InstallState {
     installed: !web || installedNow || isStandalone(),
     canPrompt: !!deferred,
     device: isIos() ? 'ios' : isAndroid() ? 'android' : 'desktop',
+    chrome: isChrome(),
     prompt: async () => {
       const e = deferred;
       if (!e) return false;
