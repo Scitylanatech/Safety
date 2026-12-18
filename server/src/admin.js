@@ -501,7 +501,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         </div>
       </div>
       <h2>Audio recordings (${i.audio.length})</h2>
-      ${i.audio.length ? `<ol>${i.audio.map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio></li>`).join('')}</ol>` : '<p class="muted">No clips yet.</p>'}
+      ${i.audio.length ? `<ol>${i.audio.map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio> <a href="/media/${esc(a.file)}" download class="muted">Download</a></li>`).join('')}</ol>` : '<p class="muted">No clips yet.</p>'}
       ${ride ? `<h2>Vehicle photos (ride ${ride.plate ? `· plate <b>${esc(ride.plate)}</b>` : ''})</h2>${photosHtml(ride.photos)}` : ''}
       ${watch?.photos?.length ? `<h2>Safety watch photos (${watch.photos.length})</h2>${photosHtml(watch.photos.map((p) => ({ ...p, label: [WATCH_PHOTO_KINDS[p.kind] || 'Photo', p.caption].filter(Boolean).join(': ') })))}` : ''}
       <h2>Location history (${i.locations.length})</h2>
@@ -653,7 +653,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         </div>
       </div>
       <h2>Photos (${x.photos?.length || 0})</h2>${photosHtml(x.photos)}
-      <h2>Audio</h2>${x.audio ? `<audio controls preload="none" src="/media/${esc(x.audio)}"></audio>` : '<p class="muted">No audio.</p>'}
+      <h2>Audio</h2>${x.audio ? `<audio controls preload="none" src="/media/${esc(x.audio)}"></audio> <a href="/media/${esc(x.audio)}" download class="muted">Download</a>` : '<p class="muted">No audio.</p>'}
       ${notesHtml(x.notes, `/admin/reports/${esc(x.id)}/note`, can(user, 'responder'))}`,
     });
   });

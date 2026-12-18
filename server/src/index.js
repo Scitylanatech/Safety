@@ -14,6 +14,7 @@ import { privacyPage, termsPage } from './legal.js';
 import { readPlate } from './plate.js';
 import { alertNearby, logPhotoView, nearbyPage, nearbyRouter } from './nearby.js';
 import { hotspotMapPage, hotspotsRouter } from './hotspots.js';
+import { fixAudioFile, repairAudioFiles } from './audioType.js';
 import { donateInfo } from './donate.js';
 import { startNewsletterSchedule, userFromUnsubscribe } from './newsletter.js';
 import { layout } from './pages.js';
@@ -379,7 +380,7 @@ app.post('/api/sos/:id/audio', rateLimit(240, 60 * 60_000), upload.single('audio
   if (!inc || !req.file) return res.status(404).json({ error: 'Not found' });
   const loc = parseLocation(parseJson(req.body.location));
   await db.update('incidents', inc.id, (i) => {
-    i.audio.push({ file: req.file.filename, at: Date.now() });
+    i.audio.push({ file: fixAudioFile(req.file.filename), at: Date.now() });
     if (loc) i.locations.push(loc);
   });
   res.json({ ok: true, count: inc.audio.length });
@@ -423,7 +424,7 @@ app.post(
       anonymous: !!meta.anonymous,
       reporter: meta.anonymous ? undefined : cleanText(meta.name, 60),
       photos: (req.files?.photos || []).map((f) => f.filename),
-      audio: req.files?.audio?.[0]?.filename,
+      audio: fixAudioFile(req.files?.audio?.[0]?.filename),
       createdAt: Date.now(),
     });
     res.json({ id });
@@ -654,7 +655,21 @@ app.get('/r/:id', (req, res) => {
 });
 
 // Files have random names, so this only serves what someone was given a link to.
-app.use('/media', express.static(UPLOAD_DIR, { index: false, dotfiles: 'deny', maxAge: '1h' }));
+// Recordings: say "audio" (not "video") for WebM, and the standard MP4 audio type for .m4a.
+const AUDIO_TYPES = { '.m4a': 'audio/mp4', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.3gp': 'audio/3gpp' };
+app.use(
+  '/media',
+  express.static(UPLOAD_DIR, {
+    index: false,
+    dotfiles: 'deny',
+    maxAge: '1h',
+    setHeaders: (res, file) => {
+      const type = AUDIO_TYPES[path.extname(file).toLowerCase()];
+      if (type) res.setHeader('Content-Type', type);
+    },
+  }),
+);
+repairAudioFiles().catch((e) => console.error('[audio] repair failed:', e.message));
 
 // Logo images for emails, favicons and the admin dashboard.
 app.use('/brand', express.static(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../public/brand'), { index: false, maxAge: '7d' }));

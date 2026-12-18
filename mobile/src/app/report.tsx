@@ -1,4 +1,4 @@
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Modal, Platform, Pressable, Text, View } from 'react-native';
@@ -16,6 +16,9 @@ import type { EmergencyType, GeoPoint, Report } from '@/lib/types';
 import { formatDuration, formatTime, mapsLink, uid } from '@/lib/util';
 import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
+import { recordingOptions } from '@/lib/recording';
+
+const RECORDING = recordingOptions();
 
 // Category ids. The report is stored and sent with the English name, which is what the admin dashboard reads.
 const CATEGORIES = ['one_chance', 'kidnapping', 'robbery', 'sexual_assault', 'domestic_violence', 'assault', 'theft', 'vehicle', 'harassment', 'other'] as const;
@@ -47,7 +50,7 @@ export default function ReportScreen() {
   const [result, setResult] = useState<'sent' | 'pending'>();
   const [startedAt] = useState(Date.now());
 
-  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 });
+  const recorder = useAudioRecorder(RECORDING);
   const recState = useAudioRecorderState(recorder);
 
   // Stamp the report with where you are right now.

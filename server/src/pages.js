@@ -85,7 +85,7 @@ export function incidentPage(inc, ride, watch) {
 
   ${missed && !inc.audio.length ? '' : `<section><h2>${esc(t('audio', { n: inc.audio.length }))}</h2>
     ${inc.audio.length ? `<ol>${inc.audio
-      .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio></li>`)
+      .map((a) => `<li><span class="muted">${esc(time(a.at))}</span><br><audio controls preload="none" src="/media/${esc(a.file)}"></audio> <a href="/media/${esc(a.file)}" download>${esc(t('download'))}</a></li>`)
       .join('')}</ol>` : `<p class="muted">${esc(t('waitingAudio'))}</p>`}
   </section>`}
 

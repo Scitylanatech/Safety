@@ -1,10 +1,4 @@
-import {
-  RecordingPresets,
-  requestRecordingPermissionsAsync,
-  setAudioModeAsync,
-  useAudioRecorder,
-  type RecordingOptions,
-} from 'expo-audio';
+import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { uploadAudioChunk } from '@/lib/api';
@@ -15,8 +9,9 @@ import { sleep } from '@/lib/util';
 /** Short chunks so contacts hear something within seconds, and a stolen phone loses little. */
 const CHUNK_MS = 20_000;
 
-// Mono, 64 kbps AAC: ~160 KB per chunk, light enough for weak mobile data.
-const OPTIONS: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64000 };
+import { recordingExt, recordingOptions } from '@/lib/recording';
+
+const OPTIONS = recordingOptions();
 
 export type RecorderState = {
   status: 'idle' | 'denied' | 'recording' | 'stopped' | 'error';
@@ -101,7 +96,7 @@ export function useSosRecorder(active: boolean, incidentId: string | undefined, 
           const temp = recorder.uri;
           if (temp) {
             const i = index++;
-            const ext = Platform.OS === 'web' ? 'webm' : 'm4a';
+            const ext = recordingExt();
             // Timestamped so a restarted loop (e.g. after reopening the screen) never overwrites earlier evidence.
             const uri = await persistMedia(temp, localFolder, `chunk-${Date.now()}-${String(i).padStart(3, '0')}.${ext}`).catch(() => temp);
             queue.current.push({ uri, index: i });

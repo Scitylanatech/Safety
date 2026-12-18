@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { appendMedia } from './media';
 import { getLang } from '@/i18n/locale';
+import { recordingExt } from './recording';
 import type { Backup, Contact, EmergencyType, Gender, GeoPoint, GoogleProfile, Lang, PlanInfo, Report, Ride, Station, Watch, WatchPhoto } from './types';
 
 // On the web, an empty value means "same address the app was loaded from" (the server hosts the app).
@@ -84,8 +85,7 @@ export function startSos(payload: {
 
 export async function uploadAudioChunk(incidentId: string, uri: string, index: number, location?: GeoPoint) {
   const form = new FormData();
-  const web = Platform.OS === 'web';
-  await appendMedia(form, 'audio', uri, `chunk-${index}.${web ? 'webm' : 'm4a'}`, web ? 'audio/webm' : 'audio/mp4');
+  await appendMedia(form, 'audio', uri, `chunk-${index}.${recordingExt()}`, recordingExt() === 'webm' ? 'audio/webm' : 'audio/mp4');
   if (location) form.append('location', JSON.stringify(location));
   return request<{ ok: true }>(`/api/sos/${incidentId}/audio`, { method: 'POST', body: form }, 60000);
 }
@@ -198,8 +198,7 @@ export async function submitReport(r: Report, name: string) {
   );
   for (const [i, uri] of r.photos.entries()) await appendMedia(form, 'photos', uri, photoName(i), 'image/jpeg');
   if (r.audio) {
-    const web = Platform.OS === 'web';
-    await appendMedia(form, 'audio', r.audio, web ? 'audio.webm' : 'audio.m4a', web ? 'audio/webm' : 'audio/mp4');
+    await appendMedia(form, 'audio', r.audio, `audio.${recordingExt()}`, recordingExt() === 'webm' ? 'audio/webm' : 'audio/mp4');
   }
   return request<{ id: string }>('/api/reports', { method: 'POST', body: form }, 60000);
 }
