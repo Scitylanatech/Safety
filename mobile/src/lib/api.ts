@@ -55,7 +55,7 @@ export async function uploadRide(ride: Ride, name: string, contacts: Contact[], 
       lang: getLang(),
       tz: timeZone(),
       userId: apiUserId,
-      contacts: notify ? contacts.map((c) => ({ phone: c.phone })) : [],
+      contacts: notify ? contacts.map((c) => ({ phone: c.phone, email: c.email })) : [],
       photos: ride.photos.map((p) => ({ label: p.label, takenAt: p.takenAt, location: p.location })),
     }),
   );
@@ -75,9 +75,9 @@ export function startSos(payload: {
   country?: string;
   emergency?: { general: string; police?: string };
 }) {
-  return request<{ id: string; url: string; sent: number }>(
+  return request<{ id: string; url: string; sent: number; texted?: number; emailed?: number }>(
     '/api/sos',
-    json({ ...payload, tz: timeZone(), userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, relation: c.relation })) }),
+    json({ ...payload, tz: timeZone(), userId: apiUserId, contacts: payload.contacts.map((c) => ({ name: c.name, phone: c.phone, email: c.email, relation: c.relation })) }),
     10000,
   );
 }
@@ -107,7 +107,7 @@ export const startWatchOnServer = (
       name: opts.name,
       gender: opts.gender,
       userId: apiUserId,
-      contacts: opts.contacts.map((c) => ({ name: c.name, phone: c.phone, relation: c.relation })),
+      contacts: opts.contacts.map((c) => ({ name: c.name, phone: c.phone, email: c.email, relation: c.relation })),
       situation: w.situation,
       note: w.note,
       deadline: w.deadline,
@@ -184,5 +184,5 @@ export const saveBackup = (token: string, body: { name: string; gender?: Gender;
   request<{ ok: true; at: number }>('/api/users/backup', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ name: body.name, gender: body.gender, contacts: body.contacts.map(({ name, phone, relation }) => ({ name, phone, relation })) }),
+    body: JSON.stringify({ name: body.name, gender: body.gender, contacts: body.contacts.map(({ name, phone, email, relation }) => ({ name, phone, email, relation })) }),
   });

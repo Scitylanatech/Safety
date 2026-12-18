@@ -61,3 +61,21 @@ export function codeEmail(code) {
 </div>`;
   return { subject: `${code} is your SafeNg code`, text, html };
 }
+
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const linkify = (line) => escHtml(line).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" style="color:#0E1A2B">${u}</a>`);
+
+/** An alert to an SOS contact: the same words as the text message, with a button to the live page. */
+export function alertEmail({ subject, text, url, button, footer, urgent = true }) {
+  const lines = text.split('\n').filter(Boolean);
+  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:auto;padding:24px;color:#101828">
+  ${PUBLIC_BASE
+    ? `<img src="${PUBLIC_BASE}/brand/logo.png" width="160" height="40" alt="SafeNg" style="display:block;border:0;margin:0 0 20px">`
+    : '<h2 style="margin:0 0 16px;color:#0E1A2B">SafeNg</h2>'}
+  <p style="font-size:20px;font-weight:800;margin:0 0 12px;color:${urgent ? '#D92D20' : '#067647'}">${escHtml(lines[0] || subject)}</p>
+  ${lines.slice(1).map((l) => `<p style="margin:0 0 8px">${linkify(l)}</p>`).join('')}
+  ${url && button ? `<p style="margin:20px 0"><a href="${escHtml(url)}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:#0E1A2B;color:#fff;text-decoration:none;font-weight:700">${escHtml(button)}</a></p>` : ''}
+  ${footer ? `<p style="color:#667085;font-size:13px;margin-top:24px">${escHtml(footer)}</p>` : ''}
+</div>`;
+  return { subject, text: footer ? `${text}\n\n${footer}` : text, html };
+}

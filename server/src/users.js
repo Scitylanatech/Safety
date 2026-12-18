@@ -229,7 +229,12 @@ export function usersRouter(rateLimit) {
     if (!isSignedIn(user)) return res.status(403).json({ error: 'Verify your email to back up' });
     const contacts = (Array.isArray(req.body?.contacts) ? req.body.contacts : [])
       .slice(0, 5)
-      .map((c) => ({ name: clean(c?.name, 60), phone: clean(c?.phone, 20), relation: clean(c?.relation, 40) || undefined }))
+      .map((c) => ({
+        name: clean(c?.name, 60),
+        phone: clean(c?.phone, 20),
+        email: isEmail(String(c?.email || '').trim().toLowerCase()) ? String(c.email).trim().toLowerCase() : undefined,
+        relation: clean(c?.relation, 40) || undefined,
+      }))
       .filter((c) => c.name && /^\+?\d{10,15}$/.test(c.phone));
     await db.update('users', user.id, (u) => {
       u.backup = { name: clean(req.body?.name, 60), gender: cleanGender(req.body?.gender), contacts, at: Date.now() };

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import * as db from './db.js';
 import { UPLOAD_DIR } from './db.js';
 import { sendSms } from './sms.js';
+import { alertEmail, sendEmail } from './mail.js';
 import { cleanEmergency, cleanLang, cleanTz, smsFor } from './smsText.js';
 import { incidentPage, ridePage } from './pages.js';
 import { nearestStations } from './police.js';
@@ -60,6 +61,7 @@ function rateLimit(max, windowMs) {
 }
 
 // ---------- validation helpers ----------
+const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(e);
 const isPhone = (p) => typeof p === 'string' && /^\+?\d{10,15}$/.test(p.replace(/[\s-]/g, ''));
 function parseLocation(l) {
   if (!l || !Number.isFinite(+l.lat) || !Number.isFinite(+l.lng)) return undefined;
@@ -84,7 +86,41 @@ const parseContacts = (list) =>
   (Array.isArray(list) ? list : [])
     .filter((c) => isPhone(c?.phone))
     .slice(0, MAX_CONTACTS)
-    .map((c) => ({ name: cleanText(c.name, 60) || undefined, phone: c.phone.replace(/[\s-]/g, ''), relation: cleanText(c.relation, 40) || undefined }));
+    .map((c) => ({
+      name: cleanText(c.name, 60) || undefined,
+      phone: c.phone.replace(/[\s-]/g, ''),
+      email: isEmail(c.email?.trim()) ? c.email.trim().toLowerCase() : undefined,
+      relation: cleanText(c.relation, 40) || undefined,
+    }));
+
+/**
+ * Tell a person's contacts: a text to every phone (when an SMS provider is set up) and an email to every
+ * contact with an email address. Resolves to how many contacts were reached by at least one of the two.
+ */
+async function alertContacts(target, text, emailOpts) {
+  const contacts = target.contacts?.length ? target.contacts : (target.phones || []).map((phone) => ({ phone }));
+  const email = alertEmail({ text, ...emailOpts });
+  const results = await Promise.all(
+    contacts.map(async (c) => {
+      const texted = (await sendSms([c.phone], text)) > 0;
+      let emailed = false;
+      if (c.email) {
+        try {
+          await sendEmail({ to: c.email, ...email });
+          emailed = true;
+        } catch (e) {
+          console.error('[email] alert failed:', e.message);
+        }
+      }
+      return { texted, emailed };
+    }),
+  );
+  return {
+    reached: results.filter((r) => r.texted || r.emailed).length,
+    texted: results.filter((r) => r.texted).length,
+    emailed: results.filter((r) => r.emailed).length,
+  };
+}
 
 // ---------- app users & Google sign-in ----------
 app.use('/api', usersRouter(rateLimit));
@@ -131,12 +167,12 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
   // Optional: text the contacts that a ride has started, with the vehicle photos link.
   let notified = 0;
   if (meta.notify) {
-    const phones = (Array.isArray(meta.contacts) ? meta.contacts : []).map((c) => c?.phone).filter(isPhone).slice(0, MAX_CONTACTS);
+    const contacts = parseContacts(meta.contacts);
     const { t } = smsFor(ride);
     const text = [ride.plate ? t('ridePlate', { name: ride.name, plate: ride.plate }) : t('ride', { name: ride.name })];
     if (ride.startLocation) text.push(t('from', { link: mapLink(ride.startLocation) }));
     text.push(t('carPhotos', { url }));
-    notified = await sendSms(phones, text.join('\n'));
+    notified = (await alertContacts({ contacts }, text.join('\n'), emailBits(t, 'subjRide', ride.name, url, false))).reached;
   }
   res.json({ id, url, notified });
 });
@@ -144,6 +180,14 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
 // ---------- SOS ----------
 const mapLink = (l) => `https://maps.google.com/?q=${l.lat},${l.lng}`;
 /** Language, time zone and local emergency number the app sent, kept with the alert for later texts. */
+/** Subject, button and footer for an alert email, in the alert's language. */
+const emailBits = (t, subjectKey, name, url, urgent = true) => ({
+  subject: t(subjectKey, { name }),
+  url,
+  button: t('emailButton'),
+  footer: t('emailFooter', { name }),
+  urgent,
+});
 const smsPrefs = (b) => ({
   lang: cleanLang(b?.lang),
   tz: cleanTz(b?.tz),
@@ -214,8 +258,10 @@ app.post('/api/sos', rateLimit(5, 10 * 60_000), async (req, res) => {
   if (watch && !watch.endedAt) await db.update('watches', watch.id, (w) => void Object.assign(w, { endedAt: Date.now(), endedBy: 'sos', sosIncidentId: id }));
 
   const url = `${publicUrl(req)}/i/${id}`;
-  const sent = await sendSms(phones, sosMessage(inc, url));
-  res.json({ id, url, sent, message: sosMessage(inc, url) });
+  const message = sosMessage(inc, url);
+  const { reached, texted, emailed } = await alertContacts(inc, message, emailBits(smsFor(inc).t, 'subjSos', inc.name, url));
+  await db.update('incidents', id, (i) => void Object.assign(i, { texted, emailed }));
+  res.json({ id, url, sent: reached, texted, emailed, message });
 });
 
 // The person says what is happening (after the SOS went out). Shown on the contacts' page and in admin.
@@ -254,7 +300,9 @@ app.post('/api/sos/:id/resolve', async (req, res) => {
     i.resolvedAt = Date.now();
   });
   if (!inc) return res.status(404).json({ error: 'Not found' });
-  await sendSms(inc.phones, smsFor(inc).t('safe', { name: inc.name, url: `${publicUrl(req)}/i/${inc.id}` }));
+  const { t } = smsFor(inc);
+  const url = `${publicUrl(req)}/i/${inc.id}`;
+  await alertContacts(inc, t('safe', { name: inc.name, url }), emailBits(t, 'subjSafe', inc.name, url, false));
   res.json({ ok: true });
 });
 
@@ -327,7 +375,7 @@ app.post('/api/watch', rateLimit(20, 60 * 60_000), async (req, res) => {
     const lines = [t('watchStart', { name: w.name, situation: situation(w) })];
     if (loc) lines.push(t('location', { link: mapLink(loc) }));
     if (w.deadline) lines.push(t('watchDeadline', { time: time(w.deadline) }));
-    notified = await sendSms(phones, lines.join('\n'));
+    notified = (await alertContacts(w, lines.join('\n'), emailBits(t, 'subjWatch', w.name, undefined, false))).reached;
   }
   res.json({ id, notified, deadline: w.deadline });
 });
@@ -367,7 +415,9 @@ async function clearMissedAlert(w, req) {
   });
   if (!inc || inc.resolved) return;
   await db.update('incidents', inc.id, (i) => void Object.assign(i, { resolved: true, resolvedAt: Date.now() }));
-  await sendSms(inc.phones, smsFor(inc).t('checkedIn', { name: inc.name, url: `${publicUrl(req)}/i/${inc.id}` }));
+  const { t } = smsFor(inc);
+  const url = `${publicUrl(req)}/i/${inc.id}`;
+  await alertContacts(inc, t('checkedIn', { name: inc.name, url }), emailBits(t, 'subjCheckedIn', inc.name, url, false));
 }
 
 // Every 30 s: alert contacts for any watch whose check-in time (plus grace) has passed.
@@ -412,9 +462,10 @@ async function checkWatches() {
       ];
       if (last) lines.push(t('lastLoc', { time: time(last.at), link: mapLink(last) }));
       lines.push(t('reachNow'));
-      lines.push(t('details', { url: `${PUBLIC_BASE || w.baseUrl}/i/${id}` }));
+      const url = `${PUBLIC_BASE || w.baseUrl}/i/${id}`;
+      lines.push(t('details', { url }));
       lines.push(t('emergency', { number: emergency }));
-      await sendSms(inc.phones, lines.join('\n'));
+      await alertContacts(inc, lines.join('\n'), emailBits(t, 'subjMissed', w.name, url));
       console.log(`[watch] missed check-in alert for watch ${w.id} -> incident ${id}`);
     }
   } catch (e) {

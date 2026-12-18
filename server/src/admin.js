@@ -253,8 +253,8 @@ function contactsTable(contacts, user, waHref) {
   return `<table class="contacts"><tbody>${contacts
     .map(
       (c, n) => `<tr><td><b>${esc(c.name || 'Contact')}</b>${c.relation ? `<br><span class="muted">${esc(c.relation)}</span>` : ''}</td>
-      <td style="white-space:nowrap">${esc(full ? c.phone : maskPhone(c.phone))}</td>
-      <td style="white-space:nowrap">${full ? `<a class="act" href="tel:${esc(c.phone)}">Call</a> <a class="act wa" href="${waHref(n)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</td></tr>`,
+      <td style="white-space:nowrap">${esc(full ? c.phone : maskPhone(c.phone))}${full && c.email ? `<br><span class="muted">${esc(c.email)}</span>` : ''}</td>
+      <td style="white-space:nowrap">${full ? `<a class="act" href="tel:${esc(c.phone)}">Call</a> <a class="act wa" href="${waHref(n)}" target="_blank" rel="noopener">WhatsApp</a>${c.email ? ` <a class="act" href="mailto:${esc(c.email)}">Email</a>` : ''}` : ''}</td></tr>`,
     )
     .join('')}</tbody></table>
   ${full ? '' : '<p class="muted">Responders can see full numbers and call or WhatsApp contacts.</p>'}`;
@@ -479,6 +479,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <p>${place(l)}${l?.accuracy ? ` <span class="muted">±${Math.round(l.accuracy)} m</span>` : ''}<br>${l ? `<span class="muted">Updated ${esc(time(l.at))}</span>` : ''}</p>
           ${l ? `<a href="${mapsUrl(l)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}
           <h2>Emergency contacts</h2>
+          ${i.texted !== undefined ? `<p class="muted">Alert sent: ${i.texted} by text · ${i.emailed || 0} by email${!i.texted && !i.emailed ? ' · <b>nobody was reached automatically: WhatsApp or call them</b>' : ''}</p>` : ''}
           ${contactsTable(incidentContacts(i), user, (n) => `/admin/incidents/${esc(i.id)}/whatsapp/${n}`)}
         </div>
         <div class="card"><h2 style="margin-top:0">Nearest police stations</h2>

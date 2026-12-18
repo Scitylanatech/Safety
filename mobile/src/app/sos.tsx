@@ -210,14 +210,16 @@ export default function SosScreen() {
         {incident?.type && incident.offline ? <P muted>{t('sos.typeOffline')}</P> : null}
       </Card>
 
-      {incident?.offline ? (
+      {incident?.offline || (incident?.serverId && incident.contactsAlerted < app.contacts.length) ? (
+        // Offline, or the server couldn't reach everyone (e.g. no SMS service and no email for some contacts).
         <Button
-          title={t('sos.openSmsAgain')}
+          title={incident.offline ? t('sos.openSmsAgain') : t('sos.textFromPhone')}
           variant="danger"
           onPress={() =>
             openSmsComposer(
               app.contacts.map((c) => c.phone),
-              buildSosText(t, app.profile.name, incident.location, incident.stations, emergency, incident.context === 'watch' ? app.watch : undefined),
+              buildSosText(t, app.profile.name, incident.location, incident.stations, emergency, incident.context === 'watch' ? app.watch : undefined) +
+                (incident.url ? `\n${incident.url}` : ''),
             )
           }
         />

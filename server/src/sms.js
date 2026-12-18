@@ -42,7 +42,7 @@ async function sendTwilio(to, body) {
   if (!res.ok) throw new Error(`Twilio ${res.status}: ${await res.text()}`);
 }
 
-/** Send one message to many numbers. Resolves to the count that went out; never throws. */
+/** Send one message to many numbers. Resolves to the count that really went out (0 in console mode); never throws. */
 export async function sendSms(numbers, body) {
   const results = await Promise.allSettled(
     numbers.map(async (n) => {
@@ -50,8 +50,9 @@ export async function sendSms(numbers, body) {
       if (provider === 'termii') return sendTermii(to, body);
       if (provider === 'twilio') return sendTwilio(to, body);
       console.log(`[sms:console] -> ${to}\n${body}\n`);
+      return 'not-sent'; // console mode: logged only, nobody received it
     }),
   );
   results.forEach((r) => r.status === 'rejected' && console.error('[sms] failed:', r.reason?.message));
-  return results.filter((r) => r.status === 'fulfilled').length;
+  return results.filter((r) => r.status === 'fulfilled' && r.value !== 'not-sent').length;
 }

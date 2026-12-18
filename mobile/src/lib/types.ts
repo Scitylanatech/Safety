@@ -1,4 +1,4 @@
-export type Contact = { id: string; name: string; phone: string; relation?: string };
+export type Contact = { id: string; name: string; phone: string; email?: string; relation?: string };
 
 export type GeoPoint = { lat: number; lng: number; accuracy?: number; address?: string; at: number };
 
