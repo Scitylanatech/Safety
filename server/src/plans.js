@@ -1,6 +1,7 @@
 // Monthly plans. Payment is manual for now: people pay by bank transfer quoting their payment code,
 // and an admin records the payment in the admin pages, which sets the plan and how long it lasts.
 import crypto from 'node:crypto';
+import { donateInfo } from './donate.js';
 import * as db from './db.js';
 
 export const PLANS = {
@@ -86,13 +87,27 @@ export function planForApp(u) {
 }
 
 /** Bank transfer details for the "How to pay" screen, from the server's environment (unset = contact us). */
+/**
+ * The account people pay plans into. Set by an admin in /admin/payments; until then the PAY_* environment
+ * variables, then the donation account (GTBank).
+ */
+export function payAccount() {
+  const saved = db.get('meta', 'payAccount');
+  if (saved?.accountNumber) return { bank: saved.bank, accountName: saved.accountName, accountNumber: saved.accountNumber, swift: saved.swift || undefined };
+  if (process.env.PAY_BANK_NAME && process.env.PAY_ACCOUNT_NUMBER)
+    return { bank: process.env.PAY_BANK_NAME, accountName: process.env.PAY_ACCOUNT_NAME || 'Scitylana Limited', accountNumber: process.env.PAY_ACCOUNT_NUMBER };
+  const d = donateInfo();
+  return { bank: d.bank, accountName: d.accountName, accountNumber: d.accountNumber, swift: d.swift };
+}
+export async function setPayAccount(a) {
+  await db.put('meta', 'payAccount', { ...a, updatedAt: Date.now() });
+}
+
 export function paymentInfo() {
-  const bank = process.env.PAY_BANK_NAME;
-  const account = process.env.PAY_ACCOUNT_NUMBER;
   return {
     prices: prices(),
     currency: 'NGN',
-    bank: bank && account ? { bank, accountName: process.env.PAY_ACCOUNT_NAME || 'Scitylana Limited', accountNumber: account } : null,
+    bank: payAccount(),
     whatsapp: process.env.PAY_WHATSAPP || null,
     email: process.env.CONTACT_EMAIL || 'info@scitylanalimited.com',
   };

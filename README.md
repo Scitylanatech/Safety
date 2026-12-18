@@ -67,7 +67,7 @@ Payment is manual for now:
 
 The server refuses 5 and 10 minute check-ins for users without Silver or Gold. A Silver or Gold badge appears next to a paying user's SOS so the team can prioritise Gold.
 
-Set these on Render to show bank details in the app (otherwise it says to contact you):
+The account people pay plans into, and the plan prices, are set in **Admin → Payments**. Until an admin saves an account there, the app shows the `PAY_*` variables below if set, otherwise the GTBank donation account. Optional variables:
 
 | Variable | Example |
 | --- | --- |

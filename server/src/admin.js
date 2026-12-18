@@ -32,7 +32,7 @@ import {
   verifyPassword,
 } from './adminAuth.js';
 import { listAppUsers } from './users.js';
-import { FAMILY_EXTRA, MONTH, PLANS, PLAN_KEYS, findByPayCode, planOf, priceFor, prices, setPrices } from './plans.js';
+import { FAMILY_EXTRA, MONTH, PLANS, PLAN_KEYS, findByPayCode, payAccount, planOf, priceFor, prices, setPayAccount, setPrices } from './plans.js';
 
 export const REPORT_STATUSES = {
   new: 'New',
@@ -884,6 +884,15 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     res.redirect(`/admin/payments?ok=${encodeURIComponent('Prices saved. The app shows the new prices now.')}`);
   });
 
+  r.post('/pay-account', requireRole('admin'), async (req, res) => {
+    const f = (k, n) => String(req.body[k] || '').trim().slice(0, n);
+    const a = { bank: f('bank', 60), accountName: f('accountName', 80), accountNumber: f('accountNumber', 20).replace(/\s/g, ''), swift: f('swift', 11).toUpperCase() || undefined };
+    if (!a.bank || !a.accountName || !/^\d{6,20}$/.test(a.accountNumber)) return res.redirect(`/admin/payments?err=${encodeURIComponent('Enter the bank, account name and a numbers-only account number.')}`);
+    await setPayAccount(a);
+    await audit(res.locals.user, 'changed payment account', 'payments', `${a.bank} · ${a.accountNumber} · ${a.accountName}`);
+    res.redirect(`/admin/payments?ok=${encodeURIComponent('Payment account saved. The app shows it now.')}`);
+  });
+
   r.get('/payments', requireRole('responder'), (req, res) => {
     const rows = allPayments();
     const sum = (list) => list.reduce((n, p) => n + p.amount, 0);
@@ -912,6 +921,17 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <label>Yearly discount % <input name="yearlyDiscount" inputmode="numeric" value="${pr.yearlyDiscount}" required style="width:70px"></label>
           <button>Save prices</button>
         </form>
+        <h2>Account people pay into</h2>
+        <p class="muted">Shown on the app's Plans screen under "How to subscribe".</p>
+        ${(() => {
+          const a = payAccount();
+          return `<form method="post" action="/admin/pay-account" class="inline">
+          <input name="bank" value="${esc(a.bank)}" placeholder="Bank" required maxlength="60">
+          <input name="accountName" value="${esc(a.accountName)}" placeholder="Account name" required maxlength="80">
+          <input name="accountNumber" value="${esc(a.accountNumber)}" placeholder="Account number" required maxlength="20" inputmode="numeric">
+          <input name="swift" value="${esc(a.swift || '')}" placeholder="SWIFT (optional)" maxlength="11">
+          <button>Save account</button></form>`;
+        })()}
         <p class="muted">Paying for a year now: Silver <b>${naira(pr.yearly.silver)}</b> (instead of ${naira(pr.silver * 12)}), Gold <b>${naira(pr.yearly.gold)}</b> (instead of ${naira(pr.gold * 12)}).</p></div>`;
       })() : ''}
       <p class="muted">People pay by bank transfer quoting their payment code (shown in the app under Settings → Plan). Find them under App users (search the code) and record the payment there.</p>
