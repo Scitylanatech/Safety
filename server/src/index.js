@@ -58,7 +58,8 @@ const upload = multer({
 const hits = new Map();
 function rateLimit(max, windowMs) {
   return (req, res, next) => {
-    const key = `${req.path}:${req.ip}`;
+    // Behind Cloudflare, req.ip is Cloudflare's address, shared by many people: use the visitor's.
+    const key = `${req.path}:${req.get('cf-connecting-ip') || req.ip}`;
     const now = Date.now();
     const recent = (hits.get(key) || []).filter((t) => now - t < windowMs);
     if (recent.length >= max) return res.status(429).json({ error: 'Too many requests' });

@@ -231,7 +231,7 @@ export type SignInResult = UserResponse & { backup: Backup | null };
 
 export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);
 
-export const registerUser = (body: { installId: string; name: string; gender?: Gender; platform: string; contactsCount: number; appVersion?: string }) =>
+export const registerUser = (body: { installId: string; name: string; gender?: Gender; platform: string; contactsCount: number; appVersion?: string; onboarded?: boolean; installed?: boolean }) =>
   request<UserResponse>('/api/users/register', json({ ...body, tz: timeZone() }), 10000);
 
 export const startEmailSignIn = (email: string, installId: string) =>

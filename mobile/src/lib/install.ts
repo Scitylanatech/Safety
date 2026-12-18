@@ -34,7 +34,7 @@ const isIos = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && 
 const isAndroid = () => /Android/.test(ua());
 /** Chrome on any device (CriOS is Chrome on iPhone). Not Edge, Samsung Internet or Opera, which also say "Chrome". */
 const isChrome = () => /CriOS|Chrome\//.test(ua()) && !/Edg|SamsungBrowser|OPR|OPiOS|EdgiOS/.test(ua());
-const isStandalone = () =>
+export const isStandalone = () =>
   web && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 
 export type InstallState = {

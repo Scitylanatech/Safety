@@ -111,7 +111,7 @@ export function usersRouter(rateLimit) {
 
   // Called by the app on open. Creates the user on first launch, then just updates "last seen".
   r.post('/users/register', rateLimit(60, 60 * 60_000), async (req, res) => {
-    const { installId, name, gender, platform, contactsCount, appVersion, tz } = req.body || {};
+    const { installId, name, gender, platform, contactsCount, appVersion, tz, onboarded, installed } = req.body || {};
     if (!isInstallId(installId)) return res.status(400).json({ error: 'installId required' });
     const fields = {
       name: clean(name, 60) || undefined,
@@ -122,12 +122,24 @@ export function usersRouter(rateLimit) {
       tz: cleanTz(tz) || undefined, // for the morning email at the person's own 7 am
       lastSeenAt: Date.now(),
     };
+    // Older app versions only registered once setup was done, so a missing flag means finished.
+    const done = onboarded !== false;
+    const track = (u) => {
+      if (done) {
+        u.setup = true;
+        u.setupAt ??= Date.now();
+      } else if (u.setup !== true) u.setup = false;
+      if (installed === true) u.installedAt ??= Date.now(); // opened from the home-screen icon
+    };
     let user = findByInstall(installId);
     if (user) {
-      user = await db.update('users', user.id, (u) => void (Object.assign(u, fields), ensurePayCode(u)));
+      // Before setup the app has no name yet: keep any name already known.
+      if (!fields.name) delete fields.name;
+      user = await db.update('users', user.id, (u) => void (Object.assign(u, fields), track(u), ensurePayCode(u)));
     } else {
       const id = newId();
       const fresh = { id, createdAt: Date.now(), installIds: [installId], ...fields };
+      track(fresh);
       ensurePayCode(fresh);
       user = await db.put('users', id, fresh);
     }

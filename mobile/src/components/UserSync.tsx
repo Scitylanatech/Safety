@@ -1,12 +1,14 @@
 import Constants from 'expo-constants';
 import { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
+import { isStandalone } from '@/lib/install';
 import { accountFrom, registerUser, saveBackup, setApiUser } from '@/lib/api';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
 
 /**
  * Background sync, no UI:
- * - registers this install with the server once per launch (so admins can count users);
+ * - registers this install with the server once per launch, from the very first open, so admins
+ *   can count everyone who opened or downloaded the app, including those who have not finished setup;
  * - for users with a verified email, backs up name + SOS contacts whenever they change.
  */
 export function UserSync() {
@@ -20,8 +22,8 @@ export function UserSync() {
   }, [account.userId]);
 
   useEffect(() => {
-    const key = `${profile.gender ?? ''}`;
-    if (!loaded || !profile.onboarded || !account.installId || registered.current === key) return;
+    const key = `${profile.gender ?? ''}|${profile.onboarded ? 1 : 0}`;
+    if (!loaded || !account.installId || registered.current === key) return;
     registered.current = key;
     registerUser({
       installId: account.installId,
@@ -30,6 +32,8 @@ export function UserSync() {
       platform: Platform.OS,
       contactsCount: contacts.length,
       appVersion: Constants.expoConfig?.version,
+      onboarded: !!profile.onboarded,
+      installed: Platform.OS === 'web' ? !!isStandalone() : true,
     })
       .then((r) => app.setAccount(accountFrom(r)))
       .catch(() => {
