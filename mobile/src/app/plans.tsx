@@ -109,7 +109,9 @@ export default function PlansScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(4) }}>
           {info?.whatsapp ? (
             <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`https://wa.me/${info.whatsapp!.replace(/\D/g, '')}?text=${encodeURIComponent(t('plan.proofText', { code: mine.payCode ?? '' }))}`)}>
-              <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('plan.sendWhatsapp')}</Text>
+              <Text style={{ color: colors.mint, fontWeight: '700' }}>
+                {t('plan.sendWhatsapp')}: {info.whatsapp}
+              </Text>
             </Pressable>
           ) : null}
           <Pressable

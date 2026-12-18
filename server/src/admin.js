@@ -1,7 +1,7 @@
 // SafeNg admin dashboard: server-rendered, with individual admin accounts and roles.
 // Mounted at /admin. Sees live SOS incidents, crime reports, rides and a hotspot map.
 import { sendEmail } from './mail.js';
-import { donateInfo } from './donate.js';
+import { donateInfo, receiptWhatsapp } from './donate.js';
 import { eligibleUsers, morningEmail, runNewsletter, saveSettings, settings as newsletterSettings } from './newsletter.js';
 import express from 'express';
 import crypto from 'node:crypto';
@@ -887,9 +887,13 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
   r.post('/pay-account', requireRole('admin'), async (req, res) => {
     const f = (k, n) => String(req.body[k] || '').trim().slice(0, n);
     const a = { bank: f('bank', 60), accountName: f('accountName', 80), accountNumber: f('accountNumber', 20).replace(/\s/g, ''), swift: f('swift', 11).toUpperCase() || undefined };
+    const waRaw = f('whatsapp', 20);
+    const wa = waRaw.replace(/[\s()-]/g, '');
+    if (waRaw && !/^\+?\d{8,15}$/.test(wa)) return res.redirect(`/admin/payments?err=${encodeURIComponent('Enter the WhatsApp number with country code, e.g. +2347040835022.')}`);
+    a.whatsapp = wa ? (wa.startsWith('+') ? wa : `+${wa}`) : undefined;
     if (!a.bank || !a.accountName || !/^\d{6,20}$/.test(a.accountNumber)) return res.redirect(`/admin/payments?err=${encodeURIComponent('Enter the bank, account name and a numbers-only account number.')}`);
     await setPayAccount(a);
-    await audit(res.locals.user, 'changed payment account', 'payments', `${a.bank} · ${a.accountNumber} · ${a.accountName}`);
+    await audit(res.locals.user, 'changed payment account', 'payments', `${a.bank} · ${a.accountNumber} · ${a.accountName}${a.whatsapp ? ` · WhatsApp ${a.whatsapp}` : ''}`);
     res.redirect(`/admin/payments?ok=${encodeURIComponent('Payment account saved. The app shows it now.')}`);
   });
 
@@ -922,7 +926,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <button>Save prices</button>
         </form>
         <h2>Account people pay into</h2>
-        <p class="muted">Shown on the app's Plans screen under "How to subscribe".</p>
+        <p class="muted">Shown on the app's Plans screen under "How to subscribe". The WhatsApp number is where people send their receipts (also used on the donate screen).</p>
         ${(() => {
           const a = payAccount();
           return `<form method="post" action="/admin/pay-account" class="inline">
@@ -930,6 +934,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <input name="accountName" value="${esc(a.accountName)}" placeholder="Account name" required maxlength="80">
           <input name="accountNumber" value="${esc(a.accountNumber)}" placeholder="Account number" required maxlength="20" inputmode="numeric">
           <input name="swift" value="${esc(a.swift || '')}" placeholder="SWIFT (optional)" maxlength="11">
+          <input name="whatsapp" value="${esc(receiptWhatsapp())}" placeholder="WhatsApp for receipts, e.g. +234…" maxlength="20" inputmode="tel">
           <button>Save account</button></form>`;
         })()}
         <p class="muted">Paying for a year now: Silver <b>${naira(pr.yearly.silver)}</b> (instead of ${naira(pr.silver * 12)}), Gold <b>${naira(pr.yearly.gold)}</b> (instead of ${naira(pr.gold * 12)}).</p></div>`;

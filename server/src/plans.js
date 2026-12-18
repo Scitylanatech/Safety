@@ -1,7 +1,7 @@
 // Monthly plans. Payment is manual for now: people pay by bank transfer quoting their payment code,
 // and an admin records the payment in the admin pages, which sets the plan and how long it lasts.
 import crypto from 'node:crypto';
-import { donateInfo } from './donate.js';
+import { donateInfo, receiptWhatsapp } from './donate.js';
 import * as db from './db.js';
 
 export const PLANS = {
@@ -108,7 +108,7 @@ export function paymentInfo() {
     prices: prices(),
     currency: 'NGN',
     bank: payAccount(),
-    whatsapp: process.env.PAY_WHATSAPP || null,
+    whatsapp: receiptWhatsapp(),
     email: process.env.CONTACT_EMAIL || 'info@scitylanalimited.com',
   };
 }

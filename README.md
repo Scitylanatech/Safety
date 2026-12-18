@@ -74,7 +74,7 @@ The account people pay plans into, and the plan prices, are set in **Admin → P
 | `PAY_BANK_NAME` | `GTBank` |
 | `PAY_ACCOUNT_NUMBER` | `0123456789` |
 | `PAY_ACCOUNT_NAME` | `Scitylana Limited` (default) |
-| `PAY_WHATSAPP` | `+2348012345678` (where people send receipts; optional) |
+| `PAY_WHATSAPP` | where people send receipts (default `+2347040835022`; also editable in Admin → Payments) |
 | `CONTACT_EMAIL` | `info@scitylanalimited.com` (default) |
 
 Not enforced yet: deleting Free users' SOS audio after a shorter time (all recordings are kept for now).
