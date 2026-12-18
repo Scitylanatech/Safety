@@ -118,6 +118,7 @@ const NAV = [
   ['/admin/donations', 'Donations', 'responder'],
   ['/admin/newsletter', 'Newsletter', 'admin'],
   ['/admin/map', 'Hotspot map', 'viewer'],
+  ['/admin/game-ideas', 'Game ideas', 'viewer'],
   ['/admin/users', 'Admins', 'admin'],
   ['/admin/audit', 'Activity log', 'admin'],
 ];
@@ -1001,6 +1002,38 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     });
     await audit(res.locals.user, 'recorded donation', `donation ${id}`, `${name || 'Anonymous'} ${naira(amount)}`);
     res.redirect(`/admin/donations?ok=${encodeURIComponent(`Donation recorded: ${naira(amount)}. Thank you, ${name || 'Anonymous'}!`)}`);
+  });
+
+  // --- game ideas (users suggest games and quizzes from Brain break) ---
+  r.get('/game-ideas', (req, res) => {
+    const rows = db.all('gameIdeas').sort((a, b) => b.at - a.at);
+    const fresh = rows.filter((x) => !x.reviewedAt).length;
+    const canMark = can(res.locals.user, 'responder');
+    page(res, {
+      title: 'Game ideas',
+      active: '/admin/game-ideas',
+      body: `<h1>Game ideas</h1>
+      <p class="muted">Games and quizzes people would like in Brain break (Home → Brain break → Suggest a game). ${fresh} new.</p>
+      ${rows.length ? `<table><thead><tr><th>Sent</th><th>Idea</th><th>From</th><th>Status</th></tr></thead><tbody>${rows
+        .slice(0, 500)
+        .map((x) => `<tr><td>${esc(time(x.at))}</td><td>${esc(x.text)}</td><td>${esc(x.name || 'Anonymous')}${x.userId ? ` · <a href="/admin/app-users/${esc(x.userId)}">user</a>` : ''}${x.lang ? ` <span class="muted">(${esc(x.lang)})</span>` : ''}</td><td>${
+          x.reviewedAt
+            ? `<span class="muted">Reviewed by ${esc(x.reviewedBy || '')}</span>`
+            : canMark
+              ? `<form method="post" action="/admin/game-ideas/${esc(x.id)}/reviewed" class="inline"><button>Mark reviewed</button></form>`
+              : '<b>New</b>'
+        }</td></tr>`)
+        .join('')}</tbody></table>` : '<p class="muted">No ideas yet.</p>'}`,
+    });
+  });
+
+  r.post('/game-ideas/:id/reviewed', requireRole('responder'), async (req, res) => {
+    const by = res.locals.user.name;
+    const x = await db.update('gameIdeas', req.params.id, (i) => {
+      if (!i.reviewedAt) Object.assign(i, { reviewedAt: Date.now(), reviewedBy: by });
+    });
+    if (x) await audit(res.locals.user, 'reviewed game idea', `game idea ${req.params.id}`, x.text.slice(0, 120));
+    res.redirect('/admin/game-ideas');
   });
 
   // --- morning newsletter ---

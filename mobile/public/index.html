@@ -58,6 +58,16 @@
     <meta name="apple-mobile-web-app-title" content="SafeNg" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <script>
+      // Discreet icon (Settings): the app installs as "Quiz" with a plain icon instead of SafeNg's.
+      (function () {
+        try {
+          if (localStorage.getItem('safeng:discreet') !== '1') return;
+          document.querySelector('link[rel="manifest"]').href = '/manifest-discreet.json';
+          document.querySelector('link[rel="apple-touch-icon"]').href = '/apple-touch-icon-discreet.png';
+          document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'Quiz';
+          document.documentElement.setAttribute('data-discreet', '1');
+        } catch (e) {}
+      })();
       // Chrome may offer "install" before the app's code loads: keep the offer for src/lib/install.ts.
       window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__installPrompt = e; });
       // The service worker keeps the app's files on the phone, so SafeNg opens fast and even without signal.
@@ -71,6 +81,9 @@
     <!-- Use static rendering with Expo Router to support running without JavaScript. -->
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
-    <div id="root"><div id="boot"><img src="/icon-192.png" alt="SafeNg" /><div></div></div></div>
+    <div id="root"><div id="boot"><img src="/icon-192.png" alt="" /><div></div></div></div>
+    <script>
+      if (document.documentElement.getAttribute('data-discreet') === '1') document.querySelector('#boot img').src = '/icon-discreet-192.png';
+    </script>
   </body>
 </html>

@@ -115,6 +115,11 @@ export type Hotspots = { days: number; cells: HotspotCell[]; near: HotspotCell[]
 export const getHotspots = (token: string, days: number, at?: { lat: number; lng: number }) =>
   request<Hotspots>(`/api/hotspots?days=${days}${at ? `&lat=${at.lat.toFixed(4)}&lng=${at.lng.toFixed(4)}` : ''}`, { method: 'GET', headers: { Authorization: `Bearer ${token}` } });
 
+// ---------- brain break ----------
+/** Sends a game or quiz idea to the SafeNg team (shown in admin → Game ideas). */
+export const suggestGame = (text: string, name?: string) =>
+  request<{ ok: true }>('/api/game-ideas', json({ text, name, userId: apiUserId, lang: getLang() }));
+
 // ---------- donations & morning email ----------
 export type DonateInfo = { bank: string; accountNumber: string; accountName: string; swift: string; usdAccount?: string; whatsapp?: string; email?: string };
 export const getDonateInfo = () => request<DonateInfo>('/api/donate', { method: 'GET' });

@@ -86,6 +86,7 @@ function Root() {
         <Stack.Screen name="plans" options={{ title: t('nav.plans') }} />
         <Stack.Screen name="donate" options={{ title: t('nav.donate') }} />
         <Stack.Screen name="hotspots" options={{ title: t('nav.hotspots') }} />
+        <Stack.Screen name="quiz" options={{ title: t('nav.quiz') }} />
         <Stack.Screen
           name="sos"
           options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark }, headerRight: () => null }}

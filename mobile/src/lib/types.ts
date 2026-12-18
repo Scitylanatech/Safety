@@ -48,6 +48,8 @@ export type Profile = {
   lang?: Lang;
   /** ISO 3166 country code, e.g. NG. Sets the phone code and emergency numbers. */
   country?: string;
+  /** Best score (out of 5) and number of plays for each Brain break quiz. */
+  quizBest?: Partial<Record<'words' | 'maths' | 'history', { best: number; at: number; plays: number }>>;
 };
 
 /** What the person says is happening, picked after the SOS has gone out. */

@@ -136,6 +136,22 @@ app.use('/api', nearbyRouter(rateLimit));
 app.use('/api', hotspotsRouter(rateLimit));
 app.get('/hotspots/map', hotspotMapPage);
 
+// ---------- brain break: game ideas from users ----------
+app.post('/api/game-ideas', rateLimit(5, 60 * 60_000), async (req, res) => {
+  const text = String(req.body?.text || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (text.length < 3) return res.status(400).json({ error: 'Write your idea first.' });
+  const id = newId();
+  await db.put('gameIdeas', id, {
+    id,
+    at: Date.now(),
+    text,
+    name: String(req.body?.name || '').trim().slice(0, 80) || undefined,
+    userId: knownUserId(req.body?.userId),
+    lang: cleanLang(req.body?.lang),
+  });
+  res.json({ ok: true });
+});
+
 // ---------- police stations ----------
 app.get('/api/police', rateLimit(60, 60 * 60_000), async (req, res) => {
   const lat = Number(req.query.lat);
@@ -689,7 +705,7 @@ if (fs.existsSync(path.join(WEB_DIR, 'index.html'))) {
       index: 'index.html',
       setHeaders: (res, file) => {
         // The page, the service worker and the manifest must always be checked, so updates reach everyone.
-        if (/(\.html|sw\.js|manifest\.json)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
+        if (/(\.html|sw\.js|manifest(-discreet)?\.json)$/.test(file)) res.setHeader('Cache-Control', 'no-cache');
         else if (file.includes(`${path.sep}assets${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=2592000');
       },
     }),

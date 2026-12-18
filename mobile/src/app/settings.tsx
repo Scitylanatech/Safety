@@ -8,6 +8,7 @@ import { EmailSignIn } from '@/components/EmailSignIn';
 import { GenderPicker } from '@/components/GenderPicker';
 import { ShareCard } from '@/components/ShareCard';
 import { InstallButton } from '@/components/InstallButton';
+import { DiscreetIcon } from '@/components/DiscreetIcon';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
 import { LanguageCountry } from '@/components/LanguageCountry';
 import { useT } from '@/i18n';
@@ -130,6 +131,7 @@ export default function Settings() {
       <Button title={t('set.manageContacts')} variant="secondary" onPress={() => router.push('/contacts')} />
 
       <InstallButton card />
+      <DiscreetIcon />
       <ShareCard />
 
       <Card>

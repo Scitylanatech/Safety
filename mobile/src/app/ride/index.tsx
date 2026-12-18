@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Alert, Platform, Text, View } from 'react-native';
 import { CollapsedPhotos } from '@/components/CollapsedPhotos';
 import { StampedPhoto } from '@/components/MediaImage';
+import { HideScreenButton } from '@/components/QuizCover';
+import { QuizCard } from '@/components/QuizPlayer';
 import { Banner, Button, Card, H2, P, Screen, Toggle } from '@/components/ui';
 import { useT, type T } from '@/i18n';
 import { syncRide } from '@/lib/rideUpload';
@@ -41,6 +43,7 @@ export default function RideScreen() {
   return (
     <Screen>
       <Banner tone="success">{t('ride.locked')}</Banner>
+      {active ? <HideScreenButton /> : null}
 
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -112,6 +115,8 @@ export default function RideScreen() {
           <Button title={t('ride.arrived')} variant="success" onPress={() => app.updateRide({ endedAt: Date.now(), listening: false })} />
         </Card>
       ) : null}
+
+      <QuizCard />
 
       <Button
         title={t('ride.new')}

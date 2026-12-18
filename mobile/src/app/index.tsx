@@ -91,6 +91,15 @@ export default function Home() {
         <P muted>{t('hot.homeSub')}</P>
       </Card>
 
+      <Card onPress={() => router.push('/quiz')} style={{ flexDirection: 'row', alignItems: 'center', gap: space(3) }}>
+        <Text style={{ fontSize: 28 }}>🧠</Text>
+        <View style={{ flex: 1 }}>
+          <H2>{t('quiz.title')}</H2>
+          <P muted>{t('quiz.homeSub')}</P>
+        </View>
+        <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('quiz.play')}</Text>
+      </Card>
+
       <InstallButton card />
       <ShareCard />
 

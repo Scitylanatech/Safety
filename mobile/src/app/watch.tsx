@@ -5,6 +5,8 @@ import { Text, View } from 'react-native';
 import { Banner, Button, Card, Chip, Field, H2, P, Screen, Toggle } from '@/components/ui';
 import { checkInWatch, endWatchOnServer, startWatchOnServer, uploadWatchPhotos } from '@/lib/api';
 import { persistMedia } from '@/lib/media';
+import { HideScreenButton } from '@/components/QuizCover';
+import { QuizCard } from '@/components/QuizPlayer';
 import { WatchPhotos, type NewWatchPhoto } from '@/components/WatchPhotos';
 import { useLang, useT, type T } from '@/i18n';
 import { emergencyFor } from '@/lib/countries';
@@ -142,6 +144,8 @@ function StartWatch() {
       </Card>
 
       <Button title={t('watch.start')} onPress={start} loading={busy} />
+
+      <QuizCard />
     </Screen>
   );
 }
@@ -268,6 +272,8 @@ function ActiveWatch({ watch }: { watch: Watch }) {
         {watch.listening ? <VoiceStatus /> : null}
       </Card>
 
+      <HideScreenButton />
+
       {watch.deadline ? (
         <Banner tone={overdue ? 'danger' : 'info'}>
           {overdue
@@ -317,6 +323,8 @@ function ActiveWatch({ watch }: { watch: Watch }) {
         <Button title={t('watch.end')} variant="ghost" onPress={end} loading={busy === 'end'} disabled={!code} />
         {msg ? <Banner tone={msg.tone}>{msg.text}</Banner> : null}
       </Card>
+
+      <QuizCard />
     </Screen>
   );
 }
