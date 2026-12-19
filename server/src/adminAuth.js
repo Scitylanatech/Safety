@@ -5,12 +5,13 @@ import * as db from './db.js';
 
 const scrypt = promisify(crypto.scrypt);
 
-export const ROLES = { viewer: 1, responder: 2, admin: 3 };
-export const ROLE_LABELS = { viewer: 'Viewer', responder: 'Responder', admin: 'Admin' };
+export const ROLES = { viewer: 1, responder: 2, admin: 3, super: 4 };
+export const ROLE_LABELS = { viewer: 'Viewer', responder: 'Responder', admin: 'Admin', super: 'Super admin' };
 export const ROLE_HELP = {
   viewer: 'Read-only. Phone numbers are partly hidden.',
   responder: 'Can add notes, update report status, close SOS incidents and export CSV.',
-  admin: 'Everything, plus managing admin accounts and viewing the activity log.',
+  admin: 'Everything, plus managing admin accounts and viewing the activity log. Cannot delete anyone.',
+  super: 'Everything an Admin can do, plus deleting app users and admin accounts, and managing other Super admins.',
 };
 export const MIN_PASSWORD = 10;
 
@@ -60,7 +61,7 @@ export function passwordProblem(pw) {
 // ---------- accounts ----------
 export const listAdmins = () => db.all('admins');
 export const findAdminByEmail = (email) => listAdmins().find((a) => a.email === normEmail(email));
-export const activeAdminCount = () => listAdmins().filter((a) => a.role === 'admin' && !a.disabled).length;
+export const activeAdminCount = () => listAdmins().filter((a) => a.role === 'super' && !a.disabled).length;
 
 export async function createAdmin({ email, name, role, password, mustChangePassword = true }) {
   const id = crypto.randomBytes(9).toString('base64url');
@@ -84,10 +85,22 @@ export async function createAdmin({ email, name, role, password, mustChangePassw
  */
 export async function ensureBootstrapAdmin() {
   const password = process.env.ADMIN_PASSWORD || '';
-  if (listAdmins().length || password.length < MIN_PASSWORD) return;
   const email = normEmail(process.env.ADMIN_EMAIL || 'admin@safeng.local');
-  await createAdmin({ email, name: 'Owner', role: 'admin', password, mustChangePassword: false });
-  console.log(`[admin] Created first admin account: ${email}`);
+  if (!listAdmins().length && password.length >= MIN_PASSWORD) {
+    await createAdmin({ email, name: 'Owner', role: 'super', password, mustChangePassword: false });
+    console.log(`[admin] Created first admin account: ${email}`);
+    return;
+  }
+  // There must always be a Super admin (the only role that can delete). Before the role existed,
+  // the owner was an Admin: promote the ADMIN_EMAIL account, or else the longest-standing Admin.
+  const admins = listAdmins();
+  if (admins.some((a) => a.role === 'super' && !a.disabled)) return;
+  const pick =
+    admins.find((a) => a.email === email && !a.disabled) ||
+    admins.filter((a) => a.role === 'admin' && !a.disabled).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))[0];
+  if (!pick) return;
+  await db.update('admins', pick.id, (a) => void (a.role = 'super'));
+  console.log(`[admin] ${pick.email} is now the Super admin`);
 }
 
 // ---------- sessions ----------

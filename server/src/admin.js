@@ -84,6 +84,8 @@ const waDigits = (p) => {
 const incidentContacts = (i) => (i.contacts?.length ? i.contacts : (i.phones || []).map((phone) => ({ phone })));
 const maskPhone = (p) => String(p).replace(/^(\+?\d{4})\d+(\d{4})$/, '$1•••$2');
 /** ada.okafor@gmail.com -> a•••@gmail.com for roles that don't need full addresses. */
+/** Safe inside a single-quoted JS string in an HTML attribute (then HTML-escaped by esc). */
+const jsq = (v) => String(v).replace(/[\\'"\n\r<>]/g, ' ');
 const maskEmail = (e) => String(e).replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
 const PLATFORM_LABELS = { android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' };
 /** Opened from the home-screen icon (downloaded web app) or uses the native app. */
@@ -777,8 +779,28 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       <h2>Rides (${rides.length})</h2>
       ${rides.length ? `<ul>${rides.map((x) => `<li><a href="/admin/rides/${esc(x.id)}">${esc(time(x.createdAt))}</a>${x.plate ? ` · ${esc(x.plate)}` : ''}</li>`).join('')}</ul>` : '<p class="muted">None.</p>'}
       <h2>Crime reports (${reports.length})</h2>
-      ${reports.length ? `<ul>${reports.map((x) => `<li><a href="/admin/reports/${esc(x.id)}">${esc(time(x.createdAt))}</a> · ${esc(x.category)} ${statusBadge(reportStatus(x))}</li>`).join('')}</ul>` : '<p class="muted">None (anonymous reports are never linked).</p>'}`,
+      ${reports.length ? `<ul>${reports.map((x) => `<li><a href="/admin/reports/${esc(x.id)}">${esc(time(x.createdAt))}</a> · ${esc(x.category)} ${statusBadge(reportStatus(x))}</li>`).join('')}</ul>` : '<p class="muted">None (anonymous reports are never linked).</p>'}
+      ${can(user, 'super') ? `<h2>Delete this user</h2><div class="card">
+        <p class="muted">Removes their account: name, email, phone, plan and payment history, backed-up contacts and nearby-helper settings. Their SOS alerts, rides, watches and reports stay as safety records but are no longer linked to them. If they open the app again they will have to sign up from scratch. This cannot be undone.</p>
+        <form method="post" action="/admin/app-users/${esc(u.id)}/delete" onsubmit="return prompt('Type DELETE to delete ${esc(jsq(u.name || 'this user'))} for good.') === 'DELETE'"><button class="danger">Delete user</button></form>
+      </div>` : ''}`,
     });
+  });
+
+  // Only a Super admin can delete an app user. Safety records stay, unlinked.
+  r.post('/app-users/:id/delete', requireRole('super'), async (req, res) => {
+    const u = db.get('users', req.params.id);
+    if (!u) return res.status(404).send('Not found');
+    // The account plus any older accounts that were merged into it (other phones).
+    const ids = new Set([u.id, ...db.all('users').filter((x) => x.mergedInto === u.id).map((x) => x.id)]);
+    for (const table of ['incidents', 'rides', 'watches', 'reports', 'gameIdeas', 'donations']) {
+      for (const row of db.all(table)) if (ids.has(row.userId)) await db.update(table, row.id, (x) => void delete x.userId);
+    }
+    for (const m of db.all('users')) if (ids.has(m.familyOf)) await db.update('users', m.id, (x) => void delete x.familyOf);
+    await db.removeMany('sosTests', [...ids].filter((id) => db.get('sosTests', id)));
+    await db.removeMany('users', [...ids]);
+    await audit(res.locals.user, 'deleted app user', u.payCode || u.id, `${u.name || 'Unnamed'}${u.email || u.google?.email ? ` · ${maskEmail(u.email || u.google.email)}` : ''}`);
+    res.redirect('/admin/app-users?ok=' + encodeURIComponent(`${u.name || 'The user'} was deleted.`));
   });
 
   // --- plans & payments (paid by bank transfer, recorded here by an Admin) ---
@@ -1229,8 +1251,9 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
   });
 
   // --- admin accounts (Admin role only) ---
-  const roleOptions = (selected) =>
+  const roleOptions = (selected, me) =>
     Object.keys(ROLES)
+      .filter((k) => k !== 'super' || can(me, 'super') || selected === 'super')
       .map((k) => `<option value="${k}" ${k === selected ? 'selected' : ''}>${ROLE_LABELS[k]}</option>`)
       .join('');
 
@@ -1255,7 +1278,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       <div class="card"><form class="inline" method="post" action="/admin/users">
         <input name="name" placeholder="Full name" maxlength="60" required>
         <input type="email" name="email" placeholder="Email" required>
-        <select name="role">${roleOptions('viewer')}</select>
+        <select name="role">${roleOptions('viewer', me)}</select>
         <button>Create account</button></form>
         <ul class="muted">${Object.keys(ROLES).map((k) => `<li><b>${ROLE_LABELS[k]}:</b> ${esc(ROLE_HELP[k])}</li>`).join('')}</ul>
         <p class="muted">A temporary password is shown once after creating. Share it privately; they must change it when they first log in.</p>
@@ -1278,7 +1301,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
   r.post('/users', requireRole('admin'), async (req, res) => {
     const email = normEmail(req.body.email);
     const name = String(req.body.name || '').trim();
-    const role = ROLES[req.body.role] ? req.body.role : 'viewer';
+    const role = ROLES[req.body.role] && (req.body.role !== 'super' || can(res.locals.user, 'super')) ? req.body.role : 'viewer';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name) return res.redirect('/admin/users?err=' + encodeURIComponent('Enter a name and a valid email.'));
     if (findAdminByEmail(email)) return res.redirect('/admin/users?err=' + encodeURIComponent('An account with that email already exists.'));
     const password = generatePassword();
@@ -1303,29 +1326,34 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       ${isMe ? '<div class="card">This is your account. Another admin must change your role or disable you, so the team can never lock itself out.</div>' : `
       <div class="two">
         <div class="card"><h2 style="margin-top:0">Role</h2>
-          <form class="inline" method="post" action="/admin/users/${esc(u.id)}/role"><select name="role">${roleOptions(u.role)}</select><button>Save role</button></form>
+          <form class="inline" method="post" action="/admin/users/${esc(u.id)}/role"><select name="role">${roleOptions(u.role, res.locals.user)}</select><button>Save role</button></form>
           <p class="muted">${esc(ROLE_HELP[u.role])}</p></div>
         <div class="card"><h2 style="margin-top:0">Access</h2>
           <form class="inline" method="post" action="/admin/users/${esc(u.id)}/reset" onsubmit="return confirm('Reset this password? They will be logged out.')"><button class="plain">Reset password</button></form>
           <p></p>
           <form class="inline" method="post" action="/admin/users/${esc(u.id)}/${u.disabled ? 'enable' : 'disable'}">
             <button class="${u.disabled ? '' : 'danger'}">${u.disabled ? 'Re-enable account' : 'Disable account'}</button></form>
-          <p class="muted">Disabling logs them out immediately. Their notes and history stay.</p></div>
+          <p class="muted">Disabling logs them out immediately. Their notes and history stay.</p>
+          ${can(res.locals.user, 'super') ? `<form class="inline" method="post" action="/admin/users/${esc(u.id)}/delete" onsubmit="return confirm('Delete this admin account for good? This cannot be undone.')"><button class="danger">Delete account</button></form>
+          <p class="muted">Only Super admins can delete. Their past notes and the activity log keep their name.</p>` : ''}</div>
       </div>`}
       <h2>Recent activity</h2>
       ${recent.length ? auditTable(recent) : '<p class="muted">No activity yet.</p>'}`,
     });
   });
 
-  // Never allow the last active Admin to be demoted or disabled.
+  // Never allow the last active Super admin to be demoted, disabled or deleted.
   const wouldOrphan = (u, nextRole, nextDisabled) =>
-    u.role === 'admin' && !u.disabled && (nextRole !== 'admin' || nextDisabled) && activeAdminCount() <= 1;
+    u.role === 'super' && !u.disabled && (nextRole !== 'super' || nextDisabled) && activeAdminCount() <= 1;
+  const ORPHAN = 'There must always be at least one active Super admin.';
 
   async function changeUser(req, res, fn, action, detail) {
     const u = db.get('admins', req.params.id);
     if (!u) return void res.status(404).send('Not found');
     const back = `/admin/users/${encodeURIComponent(u.id)}`;
     if (u.id === res.locals.user.id) return void res.redirect(`${back}?err=${encodeURIComponent('You cannot change your own access.')}`);
+    if (u.role === 'super' && !can(res.locals.user, 'super'))
+      return void res.redirect(`${back}?err=${encodeURIComponent('Only a Super admin can change a Super admin.')}`);
     const error = await fn(u);
     if (error) return void res.redirect(`${back}?err=${encodeURIComponent(error)}`);
     await audit(res.locals.user, action, u.email, detail?.(u) || '');
@@ -1339,7 +1367,8 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       res,
       async (u) => {
         if (!ROLES[role]) return 'Unknown role.';
-        if (wouldOrphan(u, role, u.disabled)) return 'There must always be at least one active Admin.';
+        if (role === 'super' && !can(res.locals.user, 'super')) return 'Only a Super admin can make someone a Super admin.';
+        if (wouldOrphan(u, role, u.disabled)) return ORPHAN;
         await db.update('admins', u.id, (a) => {
           a.role = role;
           a.sessionVersion += 1;
@@ -1357,7 +1386,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         req,
         res,
         async (u) => {
-          if (wouldOrphan(u, u.role, disabled)) return 'There must always be at least one active Admin.';
+          if (wouldOrphan(u, u.role, disabled)) return ORPHAN;
           await db.update('admins', u.id, (a) => {
             a.disabled = disabled;
             a.sessionVersion += 1;
@@ -1385,6 +1414,17 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       'reset admin password',
     );
     if (back) showTempPassword(res, db.get('admins', req.params.id), password, 'Password reset');
+  });
+
+  r.post('/users/:id/delete', requireRole('super'), async (req, res) => {
+    const u = db.get('admins', req.params.id);
+    if (!u) return res.status(404).send('Not found');
+    const back = `/admin/users/${encodeURIComponent(u.id)}`;
+    if (u.id === res.locals.user.id) return res.redirect(`${back}?err=${encodeURIComponent('You cannot delete your own account.')}`);
+    if (wouldOrphan(u, 'viewer', true)) return res.redirect(`${back}?err=${encodeURIComponent(ORPHAN)}`);
+    await db.removeMany('admins', [u.id]);
+    await audit(res.locals.user, 'deleted admin', u.email, `${u.name} (${ROLE_LABELS[u.role] || u.role})`);
+    res.redirect('/admin/users?ok=' + encodeURIComponent(`${u.name}'s admin account was deleted.`));
   });
 
   // --- activity log (Admin role only) ---
