@@ -610,6 +610,17 @@ export const en = {
   "guide.copied": "Link copied",
   "guide.openApp": "Open SafeNg",
   "guide.full": "Full download guide",
+  "onb.accountTitle": "Sign up: email and phone number",
+  "onb.accountHelp": "Required for everyone, on the free plan and paid plans. Verify your email with a 6-digit code (or Google) and add your phone number. Used SafeNg before? Verify the same email and your name and contacts come back.",
+  "onb.emailLabel": "Your email",
+  "onb.emailVerified": "✓ Email verified: {email}",
+  "onb.needEmail": "Verify your email to continue.",
+  "onb.yourPhone": "Your phone number",
+  "onb.phoneHint": "Your own number, not a contact's. The SafeNg team uses it to reach you in an emergency and about your plan.",
+  "onb.phoneError": "Enter a valid phone number.",
+  "onb.finishSignUp": "Finish signing up",
+  "onb.finishSignUpBody": "SafeNg now needs a verified email and phone number for every account. It takes a minute, and your contacts and settings stay as they are.",
+  "onb.sosStill": "In danger? Send SOS now",
   'contacts.relation': 'Relationship (optional)',
   'contacts.relationPlaceholder': 'Sister, friend…',
   'contacts.add': 'Add contact',
@@ -631,7 +642,7 @@ export const en = {
 
   // onboarding
   'onb.title': 'Stay safe on every ride',
-  'onb.intro': 'Three quick steps. Your contacts are only messaged when you raise an SOS or share a ride.',
+  "onb.intro": "Four quick steps. Your contacts are only messaged when you raise an SOS or share a ride.",
   'onb.usedBefore': 'Used SafeNg before?',
   'onb.usedBeforeHelp': 'Optional: verify your email to restore your contacts. New here? Skip this and start at step 1.',
   'onb.restored': 'Welcome back! Restored {count} contacts. Set your code word to finish.',
@@ -650,7 +661,7 @@ export const en = {
   'onb.codePlaceholder': 'e.g. pineapple, or uncle Tunde',
   'onb.codeError': 'Use 1 to 3 words, at least 3 letters',
   'onb.codeHint': 'Up to 3 words. You will also need it to cancel an SOS. Test it any time in Settings → Voice alert.',
-  'onb.missing': 'Please add your name, at least 3 contacts and a code word.',
+  "onb.missing": "Please verify your email and add your phone number, your name, at least 3 contacts and a code word.",
   'onb.finish': 'Finish setup',
 
   // gender
@@ -669,7 +680,7 @@ export const en = {
   'set.backedUp': 'Your name and SOS contacts are backed up, so you can restore them on a new phone. Your code word is never uploaded.',
   'set.backedUpAt': 'Your name and SOS contacts are backed up (last {time}), so you can restore them on a new phone. Your code word is never uploaded.',
   'set.signOut': 'Sign out',
-  'set.accountHelp': 'Optional. Verify your email to back up your SOS contacts and restore them on a new phone.',
+  "set.accountHelp": "Required. Verify your email to use SafeNg. It also backs up your SOS contacts so you can restore them on a new phone.",
   'set.signingIn': 'Signing in…',
   'set.signOutFailed': 'Could not sign out. Check your connection and try again.',
   'set.web':

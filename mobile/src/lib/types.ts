@@ -43,6 +43,8 @@ export type Profile = {
   /** Joined SafeNg's shared security force: get alerts when someone within 5 km raises an SOS. */
   helpNearby?: boolean;
   onboarded: boolean;
+  /** The person's own phone number, international form (+234...). Required to use the app. */
+  phone?: string;
   gender?: Gender;
   /** App language; unset means "follow the phone". */
   lang?: Lang;
@@ -157,4 +159,4 @@ export type PlanInfo = {
   payCode: string | null;
 };
 
-export type Backup = { name: string; gender?: Gender; contacts: { name: string; phone: string; relation?: string }[]; at: number };
+export type Backup = { name: string; gender?: Gender; phone?: string; contacts: { name: string; phone: string; relation?: string }[]; at: number };

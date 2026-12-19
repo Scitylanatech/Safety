@@ -5,6 +5,9 @@ import { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, Field, H2, P, Screen, Toggle } from '@/components/ui';
 import { EmailSignIn } from '@/components/EmailSignIn';
+import { ownPhone } from '@/components/AccountStep';
+import { CountryPicker } from '@/components/CountryPicker';
+import { countryOfPhone, DEFAULT_COUNTRY } from '@/lib/countries';
 import { GenderPicker } from '@/components/GenderPicker';
 import { ShareCard } from '@/components/ShareCard';
 import { InstallButton } from '@/components/InstallButton';
@@ -26,6 +29,9 @@ export default function Settings() {
   const plan = usePlan();
   const [name, setName] = useState(app.profile.name);
   const [gender, setGender] = useState(app.profile.gender);
+  const [phone, setPhone] = useState(app.profile.phone ?? '');
+  const [phoneCountry, setPhoneCountry] = useState((app.profile.phone && countryOfPhone(app.profile.phone)) || app.profile.country || DEFAULT_COUNTRY);
+  const phoneE164 = ownPhone(phone, phoneCountry);
   const [saved, setSaved] = useState(false);
   const { account } = app;
   const [authBusy, setAuthBusy] = useState(false);
@@ -81,11 +87,23 @@ export default function Settings() {
       <Card>
         <Field label={t('set.name')} value={name} onChangeText={(v) => (setName(v), setSaved(false))} />
         <GenderPicker value={gender} onChange={(g) => (setGender(g), setSaved(false))} />
+        <View style={{ marginBottom: space(3) }}>
+          <CountryPicker label={t('contacts.country')} value={phoneCountry} onChange={(c) => (setPhoneCountry(c), setSaved(false))} showName />
+        </View>
+        <Field
+          label={t('onb.yourPhone')}
+          value={phone}
+          onChangeText={(v) => (setPhone(v), setSaved(false))}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          error={!phoneE164 ? t('onb.phoneError') : undefined}
+          hint={t('onb.phoneHint')}
+        />
         <Button
           title={saved ? t('common.saved') : t('common.save')}
-          disabled={!name.trim()}
+          disabled={!name.trim() || !phoneE164}
           onPress={() => {
-            app.setProfile({ name: name.trim(), gender });
+            app.setProfile({ name: name.trim(), gender, phone: phoneE164 ?? undefined });
             setSaved(true);
           }}
         />

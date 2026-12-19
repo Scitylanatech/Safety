@@ -708,7 +708,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     if (filter === 'active') rows = rows.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY);
     if (filter === 'paid') rows = rows.filter((u) => planOf(u).plan !== 'free');
     if (filter === 'silver' || filter === 'gold') rows = rows.filter((u) => planOf(u).plan === filter);
-    if (q) rows = rows.filter((u) => [u.name, u.google?.name, u.payCode, can(user, 'responder') ? emailOf(u) : ''].some((v) => v && v.toLowerCase().includes(q)));
+    if (q) rows = rows.filter((u) => [u.name, u.google?.name, u.payCode, can(user, 'responder') ? emailOf(u) : '', can(user, 'responder') ? u.phone : ''].some((v) => v && v.toLowerCase().includes(q)));
     const sosCount = {};
     for (const i of db.all('incidents')) if (i.userId) sosCount[i.userId] = (sosCount[i.userId] || 0) + 1;
     const byPlatform = all.reduce((m, u) => ((m[u.platform || 'unknown'] = (m[u.platform || 'unknown'] || 0) + 1), m), {});
@@ -725,9 +725,9 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           .join('')}
       </div>
       <form class="filters" method="get">${f('all', 'All')}${f('new', 'New 7 days')}${f('downloaded', 'Downloaded app')}${f('unfinished', 'Setup not finished')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}${f('paid', 'Paid')}${f('silver', 'Silver')}${f('gold', 'Gold')}
-        <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name, payment code${can(user, 'responder') ? ' or email' : ''}">
+        <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name, payment code${can(user, 'responder') ? ', email or phone' : ''}">
         <span class="muted">${rows.length} shown${rows.length > 500 ? ' (latest 500)' : ''}</span></form>
-      ${rows.length ? `<table><thead><tr><th>User</th><th>Plan</th><th>Gender</th><th>Verified email</th><th>Platform</th><th>Downloaded</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
+      ${rows.length ? `<table><thead><tr><th>User</th><th>Plan</th><th>Gender</th><th>Verified email</th><th>Phone</th><th>Platform</th><th>Downloaded</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
       ${rows
         .slice(0, 500)
         .map(
@@ -735,6 +735,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <td>${planBadge(u)}</td>
           <td>${esc(GENDERS[u.gender] || '—')}</td>
           <td>${emailOf(u) ? esc(can(user, 'responder') ? emailOf(u) : maskEmail(emailOf(u))) : '<span class="muted">—</span>'}</td>
+          <td>${u.phone ? esc(can(user, 'responder') ? u.phone : maskPhone(u.phone)) : '<span class="muted">—</span>'}</td>
           <td>${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}</td><td>${downloaded(u) ? '<span class="badge b-green">yes</span>' : '<span class="muted">browser</span>'}</td><td>${esc(time(u.createdAt))}</td>
           <td>${u.lastSeenAt ? ago(u.lastSeenAt) : '—'}</td><td>${u.contactsCount ?? '—'}</td>
           <td>${sosCount[u.id] ? `<span class="badge b-red">${sosCount[u.id]}</span>` : '0'}</td></tr>`,
@@ -759,6 +760,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       <h1>${esc(u.name || u.google?.name || 'Unnamed user')}</h1>
       <div class="two"><div class="card">
         <p><b>Email:</b> ${u.email || u.google ? `${esc(full ? u.email || u.google.email : maskEmail(u.email || u.google.email))} <span class="badge b-green">verified${u.google ? ' · Google' : ''}</span>` : '<span class="muted">Not verified</span>'}<br>
+        <b>Phone:</b> ${u.phone ? `${esc(full ? u.phone : maskPhone(u.phone))}${full ? ` · <a href="https://wa.me/${esc(u.phone.slice(1))}" target="_blank" rel="noopener">WhatsApp</a>` : ''}` : '<span class="muted">Not given yet</span>'}<br>
         <b>Gender:</b> ${esc(GENDERS[u.gender] || 'Not given')}<br>
         <b>Platform:</b> ${esc(PLATFORM_LABELS[u.platform] || 'Unknown')}${u.appVersion ? ` · v${esc(u.appVersion)}` : ''}<br>
         <b>Downloaded the app:</b> ${downloaded(u) ? (u.installedAt ? `yes, first opened from the home screen ${esc(time(u.installedAt))}` : 'yes (Android/iPhone app)') : 'not yet, website only'}<br>

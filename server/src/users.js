@@ -47,6 +47,7 @@ const findByGoogle = (sub) => db.all('users').find((u) => !u.mergedInto && u.goo
 // Either sign-in method proves the person owns the address, so both land in the same account.
 const findByEmail = (email) => db.all('users').find((u) => !u.mergedInto && (u.email === email || u.google?.email === email));
 export const isSignedIn = (u) => !!(u.email || u.google);
+const cleanPhone = (p) => (typeof p === 'string' && /^\+\d{8,15}$/.test(p.trim()) ? p.trim() : undefined);
 const isEmail = (e) => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
 const publicUser = (u) => ({
@@ -111,7 +112,7 @@ export function usersRouter(rateLimit) {
 
   // Called by the app on open. Creates the user on first launch, then just updates "last seen".
   r.post('/users/register', rateLimit(60, 60 * 60_000), async (req, res) => {
-    const { installId, name, gender, platform, contactsCount, appVersion, tz, onboarded, installed } = req.body || {};
+    const { installId, name, gender, platform, contactsCount, appVersion, tz, onboarded, installed, phone } = req.body || {};
     if (!isInstallId(installId)) return res.status(400).json({ error: 'installId required' });
     const fields = {
       name: clean(name, 60) || undefined,
@@ -121,6 +122,7 @@ export function usersRouter(rateLimit) {
       appVersion: clean(appVersion, 20) || undefined,
       tz: cleanTz(tz) || undefined, // for the morning email at the person's own 7 am
       lastSeenAt: Date.now(),
+      phone: cleanPhone(phone), // the person's own number; required by the app since 2026-12-19
     };
     // Older app versions only registered once setup was done, so a missing flag means finished.
     const done = onboarded !== false;
@@ -135,6 +137,7 @@ export function usersRouter(rateLimit) {
     if (user) {
       // Before setup the app has no name yet: keep any name already known.
       if (!fields.name) delete fields.name;
+      if (!fields.phone) delete fields.phone;
       user = await db.update('users', user.id, (u) => void (Object.assign(u, fields), track(u), ensurePayCode(u)));
     } else {
       const id = newId();
@@ -262,7 +265,8 @@ export function usersRouter(rateLimit) {
       }))
       .filter((c) => c.name && /^\+?\d{10,15}$/.test(c.phone));
     await db.update('users', user.id, (u) => {
-      u.backup = { name: clean(req.body?.name, 60), gender: cleanGender(req.body?.gender), contacts, at: Date.now() };
+      u.backup = { name: clean(req.body?.name, 60), gender: cleanGender(req.body?.gender), phone: cleanPhone(req.body?.phone), contacts, at: Date.now() };
+      if (u.backup.phone) u.phone = u.backup.phone;
       u.contactsCount = contacts.length;
     });
     res.json({ ok: true, at: Date.now() });

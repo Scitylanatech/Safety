@@ -67,6 +67,13 @@ const RAW: [string, string, string][] = [
 export const COUNTRIES: Country[] = RAW.map(([iso, name, dial]) => ({ iso, name, dial }));
 export const DEFAULT_COUNTRY = 'NG';
 
+/** The country a +number most likely belongs to (longest matching dialling code). */
+export function countryOfPhone(phone: string): string | undefined {
+  const digits = phone.replace(/^\+/, '');
+  let best: Country | undefined;
+  for (const c of COUNTRIES) if (digits.startsWith(c.dial) && (!best || c.dial.length > best.dial.length)) best = c;
+  return best?.iso;
+}
 export const countryByIso = (iso?: string) => COUNTRIES.find((c) => c.iso === iso) ?? COUNTRIES.find((c) => c.iso === DEFAULT_COUNTRY)!;
 
 /** Country name in the given locale when the phone supports it, else English. */

@@ -22,7 +22,7 @@ export function UserSync() {
   }, [account.userId]);
 
   useEffect(() => {
-    const key = `${profile.gender ?? ''}|${profile.onboarded ? 1 : 0}`;
+    const key = `${profile.gender ?? ''}|${profile.onboarded ? 1 : 0}|${profile.phone ?? ''}|${profile.name}`;
     if (!loaded || !account.installId || registered.current === key) return;
     registered.current = key;
     registerUser({
@@ -33,6 +33,7 @@ export function UserSync() {
       contactsCount: contacts.length,
       appVersion: Constants.expoConfig?.version,
       onboarded: !!profile.onboarded,
+      phone: profile.phone,
       installed: Platform.OS === 'web' ? !!isStandalone() : true,
     })
       .then((r) => app.setAccount(accountFrom(r)))
@@ -40,15 +41,15 @@ export function UserSync() {
         registered.current = null; // offline: try again on the next change
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, profile.onboarded, account.installId, contacts.length, profile.gender]);
+  }, [loaded, profile.onboarded, account.installId, contacts.length, profile.gender, profile.phone, profile.name]);
 
   // Debounced backup. Only once setup is complete, so a half-filled onboarding form can
   // never overwrite a good backup with an empty contact list.
-  const backupKey = JSON.stringify([profile.name, profile.gender, contacts]);
+  const backupKey = JSON.stringify([profile.name, profile.gender, profile.phone, contacts]);
   useEffect(() => {
     if (!account.email || !account.token || !profile.onboarded || contacts.length < MIN_CONTACTS) return;
     const t = setTimeout(() => {
-      saveBackup(account.token!, { name: profile.name, gender: profile.gender, contacts })
+      saveBackup(account.token!, { name: profile.name, gender: profile.gender, phone: profile.phone, contacts })
         .then((r) => app.setAccount({ backupAt: r.at }))
         .catch(() => {});
     }, 2000);

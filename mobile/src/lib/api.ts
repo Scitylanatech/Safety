@@ -231,7 +231,7 @@ export type SignInResult = UserResponse & { backup: Backup | null };
 
 export const getConfig = () => request<{ googleClientId: string | null }>('/api/config', { method: 'GET' }, 8000);
 
-export const registerUser = (body: { installId: string; name: string; gender?: Gender; platform: string; contactsCount: number; appVersion?: string; onboarded?: boolean; installed?: boolean }) =>
+export const registerUser = (body: { installId: string; name: string; gender?: Gender; platform: string; contactsCount: number; appVersion?: string; onboarded?: boolean; installed?: boolean; phone?: string }) =>
   request<UserResponse>('/api/users/register', json({ ...body, tz: timeZone() }), 10000);
 
 export const startEmailSignIn = (email: string, installId: string) =>
@@ -246,9 +246,9 @@ export const signInWithGoogle = (credential: string, installId: string) =>
 export const signOutGoogle = (installId: string, token?: string) =>
   request<UserResponse>('/api/auth/signout', { ...json({ installId }), headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
 
-export const saveBackup = (token: string, body: { name: string; gender?: Gender; contacts: Contact[] }) =>
+export const saveBackup = (token: string, body: { name: string; gender?: Gender; phone?: string; contacts: Contact[] }) =>
   request<{ ok: true; at: number }>('/api/users/backup', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ name: body.name, gender: body.gender, contacts: body.contacts.map(({ name, phone, email, relation }) => ({ name, phone, email, relation })) }),
+    body: JSON.stringify({ name: body.name, gender: body.gender, phone: body.phone, contacts: body.contacts.map(({ name, phone, email, relation }) => ({ name, phone, email, relation })) }),
   });

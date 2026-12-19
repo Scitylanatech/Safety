@@ -15,11 +15,12 @@ import { colors, space } from '@/theme';
 export default function Home() {
   const t = useT();
   const plan = usePlan();
-  const { profile, contacts, ride, watch, incident } = useApp();
+  const { profile, contacts, ride, watch, incident, account } = useApp();
 
   // New here: the landing page first. Set up but missing something: straight back to setup.
   if (!profile.onboarded) return <Redirect href="/welcome" />;
-  if (contacts.length < MIN_CONTACTS || !profile.codeWord) return <Redirect href="/onboarding" />;
+  // Every account needs a verified email and a phone number, on every plan.
+  if (contacts.length < MIN_CONTACTS || !profile.codeWord || !account.email || !profile.phone) return <Redirect href="/onboarding" />;
 
   const rideActive = ride && !ride.endedAt;
   const watchActive = watch && !watch.endedAt;
