@@ -614,6 +614,7 @@ export const sw: Dict = {
   "onb.finishSignUp": "Maliza kujisajili",
   "onb.finishSignUpBody": "Sasa SafeNg inahitaji barua pepe iliyothibitishwa na nambari ya simu kwa kila akaunti. Inachukua dakika moja, na watu wako na mipangilio yako hubaki vile vile.",
   "onb.sosStill": "Uko hatarini? Tuma SOS sasa",
+  "watch.gone": "Ulinzi huu wa usalama ulikuwa umeshaisha kwenye seva ya SafeNg, kwa hivyo hakuna kilichokuwa kikiufuatilia na hakuna tahadhari ingetumwa. Umefungwa sasa. Anzisha mpya ikiwa bado unauhitaji.",
   'contacts.relation': 'Uhusiano (si lazima)',
   'contacts.relationPlaceholder': 'Dada, rafiki…',
   'contacts.add': 'Ongeza mtu',

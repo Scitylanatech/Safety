@@ -614,6 +614,7 @@ export const fr: Dict = {
   "onb.finishSignUp": "Terminez votre inscription",
   "onb.finishSignUpBody": "SafeNg demande désormais un e-mail vérifié et un numéro de téléphone pour chaque compte. Cela prend une minute, et vos contacts et réglages restent inchangés.",
   "onb.sosStill": "En danger ? Envoyer un SOS maintenant",
+  "watch.gone": "Cette veille de sécurité était déjà terminée sur le serveur de SafeNg : rien ne la surveillait et aucune alerte ne serait partie. Elle est fermée maintenant. Lancez-en une nouvelle si vous en avez encore besoin.",
   'contacts.relation': 'Lien (facultatif)',
   'contacts.relationPlaceholder': 'Sœur, ami…',
   'contacts.add': 'Ajouter le contact',

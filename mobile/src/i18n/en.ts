@@ -621,6 +621,7 @@ export const en = {
   "onb.finishSignUp": "Finish signing up",
   "onb.finishSignUpBody": "SafeNg now needs a verified email and phone number for every account. It takes a minute, and your contacts and settings stay as they are.",
   "onb.sosStill": "In danger? Send SOS now",
+  "watch.gone": "This safety watch had already ended on SafeNg's server, so nothing was watching it and no alert would have gone out. It is closed now. Start a new one if you still need it.",
   'contacts.relation': 'Relationship (optional)',
   'contacts.relationPlaceholder': 'Sister, friend…',
   'contacts.add': 'Add contact',

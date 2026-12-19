@@ -612,6 +612,7 @@ export const sn: Dict = {
   "onb.finishSignUp": "Pedzisa kunyoresa",
   "onb.finishSignUpBody": "SafeNg yava kuda email yakasimbiswa nenhamba yerunhare paakaundi yega yega. Zvinotora miniti, uye vanhu vako nezvawakaseta zvinoramba zvakadaro.",
   "onb.sosStill": "Uri munjodzi? Tumira SOS izvozvi",
+  "watch.gone": "Kuchengeta uku kwaive kwatopera paseva yeSafeNg, saka pakanga pasina chaikutarisa uye hapana yambiro yaizotumirwa. Kwavharwa izvozvi. Tanga kutsva kana uchiri kukuda.",
   'contacts.relation': 'Hukama (hazvimanikidzwe)',
   'contacts.relationPlaceholder': 'Hanzvadzi, shamwari…',
   'contacts.add': 'Wedzera munhu',

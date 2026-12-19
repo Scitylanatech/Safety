@@ -612,6 +612,7 @@ export const zu: Dict = {
   "onb.finishSignUp": "Qedela ukubhalisa",
   "onb.finishSignUpBody": "Manje i-SafeNg idinga i-imeyili eqinisekisiwe nenombolo yocingo ku-akhawunti ngayinye. Kuthatha umzuzu, futhi abantu bakho nezilungiselelo zakho kuhlala kunjalo.",
   "onb.sosStill": "Usengozini? Thumela i-SOS manje",
+  "watch.gone": "Lokhu kuqapha kokuphepha kwase kuphelile kuseva ye-SafeNg, ngakho kwakungekho okukuqaphile futhi akukho sexwayiso ebelungathunyelwa. Sekuvaliwe manje. Qala okusha uma usakudinga.",
   'contacts.relation': 'Ubudlelwano (akuphoqelekile)',
   'contacts.relationPlaceholder': 'Udadewethu, umngane…',
   'contacts.add': 'Engeza umuntu',

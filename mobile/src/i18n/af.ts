@@ -612,6 +612,7 @@ export const af: Dict = {
   "onb.finishSignUp": "Voltooi jou registrasie",
   "onb.finishSignUpBody": "SafeNg vereis nou 'n geverifieerde e-pos en foonnommer vir elke rekening. Dit neem 'n minuut, en jou kontakte en instellings bly soos hulle is.",
   "onb.sosStill": "In gevaar? Stuur nou 'n SOS",
+  "watch.gone": "Hierdie veiligheidswag het reeds op SafeNg se bediener geëindig, so niks het dit dopgehou nie en geen waarskuwing sou uitgegaan het nie. Dit is nou gesluit. Begin 'n nuwe een as jy dit nog nodig het.",
   'contacts.relation': 'Verhouding (opsioneel)',
   'contacts.relationPlaceholder': 'Suster, vriend…',
   'contacts.add': 'Voeg kontak by',

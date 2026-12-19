@@ -1,5 +1,5 @@
 import { VoiceStatus } from '@/components/VoiceStatus';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Banner, Button, Card, Chip, Field, H2, P, Screen, Toggle } from '@/components/ui';
@@ -71,6 +71,7 @@ export default function WatchScreen() {
 function StartWatch() {
   const app = useApp();
   const t = useT();
+  const { gone } = useLocalSearchParams<{ gone?: string }>();
   const extras = useServerExtras();
   const [situation, setSituation] = useState<WatchSituation>('walking');
   const [note, setNote] = useState('');
@@ -109,6 +110,7 @@ function StartWatch() {
 
   return (
     <Screen>
+      {gone ? <Banner tone="warn">{t('watch.gone')}</Banner> : null}
       <P muted>{t('watch.intro')}</P>
 
       <Card style={{ gap: space(2) }}>
@@ -214,8 +216,19 @@ function ActiveWatch({ watch }: { watch: Watch }) {
       app.updateWatch({ deadline, intervalMin: minutes, lastCheckInAt: Date.now() }, watch.id);
       setCode('');
       setMsg({ tone: 'success', text: deadline ? t('watch.checkedIn', { time: formatTime(deadline) }) : t('watch.checkedInNoTimer') });
-    } catch {
-      setMsg({ tone: 'danger', text: alertAt ? t('watch.checkinFailedAt', { time: formatTime(alertAt) }) : t('watch.checkinFailed') });
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status === 404) {
+        // The server no longer has this watch (already ended there, or from before a server move).
+        // Nothing is watching it any more, so close it here too instead of failing forever.
+        app.updateWatch({ endedAt: Date.now(), endedBy: 'user' }, watch.id);
+        setBusy(undefined);
+        return router.replace({ pathname: '/watch', params: { gone: '1' } });
+      }
+      // Reached the server but it said no (e.g. a timer that needs a paid plan): show why.
+      const text = status && status < 500 && e instanceof Error ? e.message
+        : alertAt ? t('watch.checkinFailedAt', { time: formatTime(alertAt) }) : t('watch.checkinFailed');
+      setMsg({ tone: 'danger', text });
     }
     setBusy(undefined);
   };
@@ -226,9 +239,12 @@ function ActiveWatch({ watch }: { watch: Watch }) {
     if (watch.serverId) {
       try {
         await endWatchOnServer(watch.serverId);
-      } catch {
-        setBusy(undefined);
-        return setMsg({ tone: 'danger', text: t('watch.endFailed') });
+      } catch (e) {
+        // 404: the server has no such watch any more, so there is nothing left to stop there.
+        if ((e as { status?: number }).status !== 404) {
+          setBusy(undefined);
+          return setMsg({ tone: 'danger', text: t('watch.endFailed') });
+        }
       }
     }
     app.updateWatch({ endedAt: Date.now(), endedBy: 'user' }, watch.id);
