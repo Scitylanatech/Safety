@@ -100,7 +100,7 @@ export default function Welcome() {
         >
           <Text style={st.statsTitle}>{t('welcome.statsTitle')}</Text>
           <FlashCards running={revealed} />
-          <Button title={t('welcome.cta')} onPress={() => router.push('/onboarding')} style={{ marginTop: space(5) }} />
+          <Button title={t('welcome.cta')} onPress={() => router.push('/signup')} style={{ marginTop: space(5) }} />
           <Text style={st.small}>{t('welcome.haveAccount')}</Text>
           <View style={{ marginTop: space(4) }}>
             <InstallButton />

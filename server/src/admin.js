@@ -90,6 +90,9 @@ const maskEmail = (e) => String(e).replace(/^(.)[^@]*(@.*)$/, '$1•••$2');
 const PLATFORM_LABELS = { android: 'Android', ios: 'iPhone', web: 'Web', unknown: 'Unknown' };
 /** Opened from the home-screen icon (downloaded web app) or uses the native app. */
 const downloaded = (u) => !!u.installedAt || u.platform === 'android' || u.platform === 'ios';
+/** Only opened SafeNg: never gave a name or email. Kept apart from users so the list has no blanks. */
+const isVisitor = (u) => !u.name && !u.email && !u.google && planOf(u).plan === 'free';
+const signedUpUsers = () => listAppUsers().filter((u) => !isVisitor(u));
 const setupDone = (u) => u.setup !== false;
 const setupBadge = (u) => (setupDone(u) ? '' : ' <span class="badge">setup not finished</span>');
 
@@ -389,7 +392,8 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
     const active = incidents.filter((i) => !i.resolved);
     const since = (rows, ms) => rows.filter((x) => Date.now() - x.createdAt < ms).length;
     const fresh = reports.filter((x) => reportStatus(x) === 'new');
-    const users = listAppUsers();
+    const users = signedUpUsers();
+    const visitors = listAppUsers().filter(isVisitor).length;
     const activeUsers = users.filter((u) => Date.now() - (u.lastSeenAt || 0) < 7 * DAY).length;
     const newToday = since(users, DAY);
     const verifiedUsers = users.filter((u) => u.email || u.google).length;
@@ -416,6 +420,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
         <a class="stat" href="/admin/app-users?filter=new" style="color:inherit;text-decoration:none"><span class="muted">New · last 7 days</span><b>${newWeek}</b></a>
         <a class="stat" href="/admin/app-users?filter=downloaded" style="color:inherit;text-decoration:none"><span class="muted">Downloaded the app</span><b>${users.filter(downloaded).length}</b></a>
         <a class="stat" href="/admin/app-users?filter=unfinished" style="color:inherit;text-decoration:none"><span class="muted">Setup not finished</span><b>${users.filter((u) => !setupDone(u)).length}</b></a>
+        <a class="stat" href="/admin/app-users?filter=visitors" style="color:inherit;text-decoration:none"><span class="muted">Opened, not signed up</span><b>${visitors}</b></a>
         <a class="stat" href="/admin/app-users?filter=verified" style="color:inherit;text-decoration:none"><span class="muted">Verified email</span><b>${verifiedUsers}</b></a>
       </div>
       <h2>Plans</h2>
@@ -698,10 +703,10 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
   r.get('/app-users', (req, res) => {
     const user = res.locals.user;
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 80);
-    const filter = ['new', 'downloaded', 'unfinished', 'verified', 'anonymous', 'active', 'paid', 'silver', 'gold'].includes(req.query.filter) ? req.query.filter : 'all';
+    const filter = ['visitors', 'new', 'downloaded', 'unfinished', 'verified', 'anonymous', 'active', 'paid', 'silver', 'gold'].includes(req.query.filter) ? req.query.filter : 'all';
     const emailOf = (u) => u.email || u.google?.email;
-    const all = listAppUsers();
-    let rows = all;
+    const all = signedUpUsers();
+    let rows = filter === 'visitors' ? listAppUsers().filter(isVisitor) : all;
     if (filter === 'new') rows = rows.filter((u) => Date.now() - (u.createdAt || 0) < 7 * DAY);
     if (filter === 'downloaded') rows = rows.filter(downloaded);
     if (filter === 'unfinished') rows = rows.filter((u) => !setupDone(u));
@@ -726,14 +731,14 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           .map(([k, n]) => `<div class="stat"><span class="muted">${esc(PLATFORM_LABELS[k] || k)}</span><b>${n}</b></div>`)
           .join('')}
       </div>
-      <form class="filters" method="get">${f('all', 'All')}${f('new', 'New 7 days')}${f('downloaded', 'Downloaded app')}${f('unfinished', 'Setup not finished')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}${f('paid', 'Paid')}${f('silver', 'Silver')}${f('gold', 'Gold')}
+      <form class="filters" method="get">${f('all', 'All')}${f('new', 'New 7 days')}${f('downloaded', 'Downloaded app')}${f('unfinished', 'Setup not finished')}${f('active', 'Active 7 days')}${f('verified', 'Verified email')}${f('anonymous', 'Not verified')}${f('paid', 'Paid')}${f('silver', 'Silver')}${f('gold', 'Gold')}${f('visitors', 'Opened, not signed up')}
         <input type="hidden" name="filter" value="${esc(filter)}"><input name="q" value="${esc(q)}" placeholder="Search name, payment code${can(user, 'responder') ? ', email or phone' : ''}">
         <span class="muted">${rows.length} shown${rows.length > 500 ? ' (latest 500)' : ''}</span></form>
       ${rows.length ? `<table><thead><tr><th>User</th><th>Plan</th><th>Gender</th><th>Verified email</th><th>Phone</th><th>Platform</th><th>Downloaded</th><th>Joined</th><th>Last active</th><th>Contacts</th><th>SOS</th></tr></thead><tbody>
       ${rows
         .slice(0, 500)
         .map(
-          (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || 'Unnamed')}</b>${setupBadge(u)}${u.payCode ? `<br><span class="muted">${esc(u.payCode)}</span>` : ''}</td>
+          (u) => `<tr ${rowLink(`/admin/app-users/${esc(u.id)}`)}><td><b>${esc(u.name || u.google?.name || (isVisitor(u) ? 'Visitor' : 'No name given'))}</b>${isVisitor(u) ? '' : setupBadge(u)}${u.payCode ? `<br><span class="muted">${esc(u.payCode)}</span>` : ''}</td>
           <td>${planBadge(u)}</td>
           <td>${esc(GENDERS[u.gender] || '—')}</td>
           <td>${emailOf(u) ? esc(can(user, 'responder') ? emailOf(u) : maskEmail(emailOf(u))) : '<span class="muted">—</span>'}</td>
@@ -743,7 +748,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           <td>${sosCount[u.id] ? `<span class="badge b-red">${sosCount[u.id]}</span>` : '0'}</td></tr>`,
         )
         .join('')}</tbody></table>` : '<p class="muted">No users match.</p>'}
-      <p class="muted">A user is counted the first time they open SafeNg, even before they finish setup (name and SOS contacts). "Downloaded" means they opened it from the icon on their home screen or use the Android/iPhone app; "browser" means they have only used the website so far. Verifying the same email on a new phone merges it into the same user. Newest first.</p>`,
+      <p class="muted">Users have signed up: the app asks for a name, phone number and verified email before anything opens. "Setup not finished" means they still have to add SOS contacts and a code word. People who only opened SafeNg are under "Opened, not signed up". "Downloaded" means they opened it from the icon on their home screen or use the Android/iPhone app; "browser" means they have only used the website so far. Verifying the same email on a new phone merges it into the same user. Newest first.</p>`,
     });
   });
 

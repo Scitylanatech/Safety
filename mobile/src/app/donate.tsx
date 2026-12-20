@@ -5,6 +5,7 @@ import { Card, H2, P, Screen } from '@/components/ui';
 import { useT } from '@/i18n';
 import { getDonateInfo, type DonateInfo } from '@/lib/api';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { isSignedUp, useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
 // Shown until the server answers (and if it can't be reached).
@@ -12,6 +13,7 @@ const FALLBACK: DonateInfo = { bank: 'GTBank (Guaranty Trust Bank)', accountNumb
 
 /** Anyone, on any plan, can support SafeNg with a bank transfer, from Nigeria or abroad. */
 export default function Donate() {
+  const app = useApp();
   const t = useT();
   const [info, setInfo] = useState<DonateInfo>(FALLBACK);
   const [copied, setCopied] = useState<string>();
@@ -67,11 +69,14 @@ export default function Donate() {
         <P>{t('donate.thanks')}</P>
       </Card>
 
-      <Pressable accessibilityRole="link" onPress={() => router.push('/plans')}>
-        <P muted>
-          {t('donate.notPlan')} <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('plan.seePlans')}</Text>
-        </P>
-      </Pressable>
+      {/* This page is open to everyone; Plans needs an account. */}
+      {isSignedUp(app) ? (
+        <Pressable accessibilityRole="link" onPress={() => router.push('/plans')}>
+          <P muted>
+            {t('donate.notPlan')} <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('plan.seePlans')}</Text>
+          </P>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }

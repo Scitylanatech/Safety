@@ -26,6 +26,10 @@ const initial: State = {
 };
 const newInstallId = () => uid() + uid() + uid();
 
+/** Has an account: name, phone number and verified email. Required before anything else opens. */
+export const isSignedUp = ({ profile, account }: Pick<State, 'profile' | 'account'>) =>
+  !!(profile.name.trim() && profile.phone && account.email);
+
 type Store = State & {
   loaded: boolean;
   setProfile: (p: Partial<Profile>) => void;

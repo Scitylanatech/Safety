@@ -6,8 +6,8 @@ import { useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 import { Banner, Button, Field, P } from './ui';
 
-/** Two steps: enter email -> we email a 6-digit code -> enter it. */
-export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => void }) {
+/** Two steps: enter email -> we email a 6-digit code -> enter it. `beforeSend` can hold the code back (return false). */
+export function EmailSignIn({ onSignedIn, beforeSend }: { onSignedIn: (r: SignInResult) => void; beforeSend?: () => boolean }) {
   const { account } = useApp();
   const t = useT();
   const [email, setEmail] = useState('');
@@ -24,6 +24,7 @@ export function EmailSignIn({ onSignedIn }: { onSignedIn: (r: SignInResult) => v
   }, [resendIn]);
 
   const send = async () => {
+    if (beforeSend && !beforeSend()) return;
     setBusy(true);
     setError(undefined);
     try {

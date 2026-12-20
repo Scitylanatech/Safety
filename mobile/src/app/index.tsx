@@ -9,7 +9,7 @@ import { emergencyFor } from '@/lib/countries';
 import { situationLabel } from '@/lib/emergency';
 import { hasHotspots, usePlan } from '@/lib/plan';
 import { formatTime } from '@/lib/util';
-import { MIN_CONTACTS, useApp } from '@/state/AppStore';
+import { isSignedUp, MIN_CONTACTS, useApp } from '@/state/AppStore';
 import { colors, space } from '@/theme';
 
 export default function Home() {
@@ -17,10 +17,10 @@ export default function Home() {
   const plan = usePlan();
   const { profile, contacts, ride, watch, incident, account } = useApp();
 
-  // New here: the landing page first. Set up but missing something: straight back to setup.
-  if (!profile.onboarded) return <Redirect href="/welcome" />;
-  // Every account needs a verified email and a phone number, on every plan.
-  if (contacts.length < MIN_CONTACTS || !profile.codeWord || !account.email || !profile.phone) return <Redirect href="/onboarding" />;
+  // New here: the landing page, then sign-up. Every account needs a name, phone number and verified
+  // email, on every plan. Signed up but contacts or code word missing: on to setup.
+  if (!isSignedUp({ profile, account })) return <Redirect href={profile.onboarded ? '/signup' : '/welcome'} />;
+  if (!profile.onboarded || contacts.length < MIN_CONTACTS || !profile.codeWord) return <Redirect href="/onboarding" />;
 
   const rideActive = ride && !ride.endedAt;
   const watchActive = watch && !watch.endedAt;

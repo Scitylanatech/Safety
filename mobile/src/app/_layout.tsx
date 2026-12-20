@@ -10,7 +10,7 @@ import { PullToRefresh, RefreshButton } from '@/components/RefreshButton';
 import '@/lib/install';
 import '@/lib/mediaKeeper';
 import { setGuardState, speechLocale, useCodeWordListener } from '@/hooks/useCodeWordListener';
-import { AppStoreProvider, useApp } from '@/state/AppStore';
+import { AppStoreProvider, isSignedUp, useApp } from '@/state/AppStore';
 import { SPEECH_LOCALES, useLang, useT } from '@/i18n';
 import { colors } from '@/theme';
 
@@ -49,7 +49,7 @@ function BrandTitle() {
 }
 
 function Root() {
-  const { loaded } = useApp();
+  const { loaded, profile, account, watch } = useApp();
   const t = useT();
   const pathname = usePathname();
   if (!loaded) {
@@ -59,6 +59,11 @@ function Root() {
       </View>
     );
   }
+  // Until someone has signed up, only the pages outside the guards open; any other link goes to
+  // home, which sends them to sign up. People who were already set up can always raise an SOS,
+  // and check in on a safety watch that is already running.
+  const signedUp = isSignedUp({ profile, account });
+  const ready = signedUp && profile.onboarded;
   return (
     <>
       <CodeWordGuard />
@@ -77,24 +82,33 @@ function Root() {
       >
         <Stack.Screen name="index" options={{ title: 'SafeNg', headerTitle: () => <BrandTitle /> }} />
         <Stack.Screen name="welcome" options={{ headerShown: false }} />
-        <Stack.Screen name="onboarding" options={{ title: t('nav.setup') }} />
-        <Stack.Screen name="contacts" options={{ title: t('nav.contacts') }} />
-        <Stack.Screen name="ride/index" options={{ title: t('nav.ride') }} />
-        <Stack.Screen name="ride/new" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="watch" options={{ title: t('nav.watch') }} />
-        <Stack.Screen name="report" options={{ title: t('nav.report') }} />
-        <Stack.Screen name="settings" options={{ title: t('nav.settings') }} />
-        <Stack.Screen name="voice" options={{ title: t('nav.voice') }} />
-        <Stack.Screen name="sos-test" options={{ title: t('nav.sosTest') }} />
-        <Stack.Screen name="plans" options={{ title: t('nav.plans') }} />
-        <Stack.Screen name="donate" options={{ title: t('nav.donate') }} />
-        <Stack.Screen name="hotspots" options={{ title: t('nav.hotspots') }} />
-        <Stack.Screen name="quiz" options={{ title: t('nav.quiz') }} />
+        <Stack.Screen name="signup" options={{ title: t('signup.title') }} />
         <Stack.Screen name="download" options={{ title: t('nav.download') }} />
-        <Stack.Screen
-          name="sos"
-          options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark }, headerRight: () => null }}
-        />
+        <Stack.Screen name="donate" options={{ title: t('nav.donate') }} />
+        <Stack.Protected guard={signedUp}>
+          <Stack.Screen name="onboarding" options={{ title: t('nav.setup') }} />
+          <Stack.Screen name="plans" options={{ title: t('nav.plans') }} />
+        </Stack.Protected>
+        <Stack.Protected guard={ready}>
+          <Stack.Screen name="contacts" options={{ title: t('nav.contacts') }} />
+          <Stack.Screen name="ride/index" options={{ title: t('nav.ride') }} />
+          <Stack.Screen name="ride/new" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="report" options={{ title: t('nav.report') }} />
+          <Stack.Screen name="settings" options={{ title: t('nav.settings') }} />
+          <Stack.Screen name="voice" options={{ title: t('nav.voice') }} />
+          <Stack.Screen name="sos-test" options={{ title: t('nav.sosTest') }} />
+          <Stack.Screen name="hotspots" options={{ title: t('nav.hotspots') }} />
+          <Stack.Screen name="quiz" options={{ title: t('nav.quiz') }} />
+        </Stack.Protected>
+        <Stack.Protected guard={ready || (!!watch && !watch.endedAt)}>
+          <Stack.Screen name="watch" options={{ title: t('nav.watch') }} />
+        </Stack.Protected>
+        <Stack.Protected guard={profile.onboarded}>
+          <Stack.Screen
+            name="sos"
+            options={{ title: t('nav.sosActive'), headerBackVisible: false, gestureEnabled: false, headerStyle: { backgroundColor: colors.redDark }, headerRight: () => null }}
+          />
+        </Stack.Protected>
       </Stack>
     </>
   );
