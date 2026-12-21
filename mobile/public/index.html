@@ -51,6 +51,7 @@
     </style>
     <meta name="theme-color" content="#0b1220" />
     <!-- Installing to the home screen (iPhone: Safari → Share → Add to Home Screen) -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -64,6 +65,7 @@
           if (localStorage.getItem('safeng:discreet') !== '1') return;
           document.querySelector('link[rel="manifest"]').href = '/manifest-discreet.json';
           document.querySelector('link[rel="apple-touch-icon"]').href = '/apple-touch-icon-discreet.png';
+          document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = '/icon-discreet-192.png'; });
           document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'Quiz';
           document.documentElement.setAttribute('data-discreet', '1');
         } catch (e) {}
