@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { NearbyCard } from '@/components/NearbyCard';
+import { AppTour } from '@/components/AppTour';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
@@ -23,6 +24,7 @@ import { colors, space } from '@/theme';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
 export default function Settings() {
+  const [tour, setTour] = useState(false);
   const app = useApp();
   const t = useT();
   const plan = usePlan();
@@ -107,6 +109,15 @@ export default function Settings() {
           }}
         />
       </Card>
+
+      <Card onPress={() => setTour(true)} style={{ gap: space(1) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <H2>🧭 {t('tour.settingsTitle')}</H2>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>›</Text>
+        </View>
+        <P muted>{t('tour.settingsBody')}</P>
+      </Card>
+      <AppTour visible={tour} onClose={() => setTour(false)} />
 
       <Card onPress={() => router.push('/voice')} style={{ gap: space(1) }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

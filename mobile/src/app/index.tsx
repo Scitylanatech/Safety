@@ -1,5 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { Linking, Pressable, Text, View } from 'react-native';
+import { AppTour } from '@/components/AppTour';
 import { HoldToSos } from '@/components/HoldToSos';
 import { InstallButton } from '@/components/InstallButton';
 import { ShareCard } from '@/components/ShareCard';
@@ -15,7 +16,8 @@ import { colors, space } from '@/theme';
 export default function Home() {
   const t = useT();
   const plan = usePlan();
-  const { profile, contacts, ride, watch, incident, account } = useApp();
+  const app = useApp();
+  const { profile, contacts, ride, watch, incident, account } = app;
 
   // New here: the landing page, then sign-up. Every account needs a name, phone number and verified
   // email, on every plan. Signed up but contacts or code word missing: on to setup.
@@ -26,9 +28,12 @@ export default function Home() {
   const watchActive = watch && !watch.endedAt;
   const watchOverdue = watchActive && !!watch.deadline && Date.now() > watch.deadline;
   const emergency = emergencyFor(profile.country).general;
+  // First time on the home screen: walk through what each part does. Never over a live SOS, ride or watch.
+  const showTour = !profile.tourDone && !rideActive && !watchActive && !(incident && !incident.resolvedAt);
 
   return (
     <Screen>
+      <AppTour visible={showTour} onClose={() => app.setProfile({ tourDone: true })} />
       {incident && !incident.resolvedAt ? (
         <Card onPress={() => router.push('/sos')} style={{ backgroundColor: colors.redDark, borderColor: colors.red }}>
           <H2>{t('home.sosActiveTitle')}</H2>

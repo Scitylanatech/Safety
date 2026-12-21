@@ -63,10 +63,15 @@
       (function () {
         try {
           if (localStorage.getItem('safeng:discreet') !== '1') return;
-          document.querySelector('link[rel="manifest"]').href = '/manifest-discreet.json';
-          document.querySelector('link[rel="apple-touch-icon"]').href = '/apple-touch-icon-discreet.png';
-          document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = '/icon-discreet-192.png'; });
-          document.querySelector('meta[name="apple-mobile-web-app-title"]').content = 'Quiz';
+          // Your own photo as the icon (Settings → Discreet app icon), else the plain "Quiz" one.
+          var c = null;
+          try { c = JSON.parse(localStorage.getItem('safeng:discreetIcon') || 'null'); } catch (e) {}
+          var own = c && /^[A-Za-z0-9_-]{16}$/.test(c.id);
+          var name = own ? String(c.name || 'Quiz') : 'Quiz';
+          document.querySelector('link[rel="manifest"]').href = own ? '/icons/' + c.id + '.webmanifest?name=' + encodeURIComponent(name) : '/manifest-discreet.json';
+          document.querySelector('link[rel="apple-touch-icon"]').href = own ? '/icons/' + c.id + '-180.png' : '/apple-touch-icon-discreet.png';
+          document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.href = own ? '/icons/' + c.id + '-192.png' : '/icon-discreet-192.png'; });
+          document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name;
           document.documentElement.setAttribute('data-discreet', '1');
         } catch (e) {}
       })();

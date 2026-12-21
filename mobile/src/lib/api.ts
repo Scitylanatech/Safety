@@ -256,3 +256,12 @@ export const saveBackup = (token: string, body: { name: string; gender?: Gender;
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ name: body.name, gender: body.gender, phone: body.phone, contacts: body.contacts.map(({ name, phone, email, relation }) => ({ name, phone, email, relation })) }),
   });
+
+// ---------- your own app icon (web, discreet mode) ----------
+/** Turn a photo into a home-screen icon; the server crops it square. Returns the icon's id and name. */
+export function uploadIcon(photo: Blob, name: string) {
+  const form = new FormData();
+  form.append('name', name);
+  form.append('photo', photo, 'icon.jpg');
+  return request<{ id: string; name: string }>('/api/icons', { method: 'POST', body: form }, 60000);
+}

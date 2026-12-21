@@ -32,7 +32,7 @@ export type Ride = {
 
 export type Gender = 'female' | 'male' | 'unspecified';
 
-export type Lang = 'en' | 'fr' | 'sw' | 'zu' | 'af' | 'sn';
+export type Lang = 'en' | 'pcm' | 'fr' | 'sw' | 'zu' | 'af' | 'sn';
 
 export type Profile = {
   name: string;
@@ -43,10 +43,12 @@ export type Profile = {
   /** Joined SafeNg's shared security force: get alerts when someone within 5 km raises an SOS. */
   helpNearby?: boolean;
   onboarded: boolean;
+  /** Saw (or skipped) the app tour that opens on the home screen the first time. */
+  tourDone?: boolean;
   /** The person's own phone number, international form (+234...). Required to use the app. */
   phone?: string;
   gender?: Gender;
-  /** App language; unset means "follow the phone". */
+  /** App language; unset means English. */
   lang?: Lang;
   /** ISO 3166 country code, e.g. NG. Sets the phone code and emergency numbers. */
   country?: string;

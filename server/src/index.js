@@ -18,7 +18,7 @@ import { fixAudioFile, fixVideoFile, repairAudioFiles } from './audioType.js';
 import { donateInfo } from './donate.js';
 import { startNewsletterSchedule, userFromUnsubscribe } from './newsletter.js';
 import { layout } from './pages.js';
-import { nearestStations } from './police.js';
+import { nearestStations, policeLines } from './police.js';
 import { adminRouter } from './admin.js';
 import { knownUserId, usersRouter } from './users.js';
 import { isPaid, SHORT_CHECKIN_MS } from './plans.js';
@@ -306,10 +306,7 @@ function sosMessage(inc, url) {
   const watch = inc.watchId && db.get('watches', inc.watchId);
   if (watch) lines.push(t('watchOn', { situation: situation(watch) }));
   if (loc) lines.push(t('location', { link: `${mapLink(loc)}${loc.address ? ` (${loc.address})` : ''}` }));
-  if (inc.stations?.length) {
-    lines.push(t('police'));
-    inc.stations.forEach((s, i) => lines.push(`${i + 1}. ${s.name} ${s.distanceKm}km${s.phone ? ` ${s.phone}` : ''}`));
-  }
+  lines.push(...policeLines(t, inc, loc, emergency));
   lines.push(t('live', { url }));
   lines.push(t('emergency', { number: emergency }));
   return lines.join('\n');
@@ -663,6 +660,7 @@ async function checkWatches() {
         t('missedStarted', { time: time(w.createdAt), situation: situation(w) }),
       ];
       if (last) lines.push(t('lastLoc', { time: time(last.at), link: mapLink(last) }));
+      lines.push(...policeLines(t, inc, last, emergency));
       lines.push(t('reachNow'));
       const url = `${PUBLIC_BASE || w.baseUrl}/i/${id}`;
       lines.push(t('details', { url }));
@@ -768,6 +766,60 @@ repairAudioFiles().catch((e) => console.error('[audio] repair failed:', e.messag
 // (or breaks because of) another site.
 app.use('/vendor/leaflet', express.static(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../node_modules/leaflet/dist'), { index: false, maxAge: '30d' }));
 app.use('/brand', express.static(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../public/brand'), { index: false, maxAge: '7d' }));
+
+// ---------- your own app icon (discreet mode) ----------
+// A photo (e.g. a piece of the person's wallpaper) becomes the home-screen icon, under a name they
+// choose. The photo is cropped to a square and saved in three sizes; the id is random, so only the
+// phone that made it knows the address. Nothing links the icon to an account.
+const ICON_DIR = path.join(UPLOAD_DIR, 'icons');
+fs.mkdirSync(ICON_DIR, { recursive: true });
+const ICON_SIZES = [512, 192, 180];
+const iconUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, files: 1 } });
+const isIconId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{16}$/.test(id);
+const iconName = (n) => (typeof n === 'string' ? n.replace(/[\u0000-\u001f<>"]/g, '').trim().slice(0, 20) : '') || 'Quiz';
+
+app.post('/api/icons', rateLimit(20, 60 * 60_000), iconUpload.single('photo'), async (req, res) => {
+  if (!req.file || !/^image\//.test(req.file.mimetype)) return res.status(400).json({ error: 'Choose a photo (JPEG, PNG or WebP).' });
+  let img;
+  try {
+    const { Jimp } = await import('jimp');
+    img = await Jimp.read(req.file.buffer); // applies the photo's EXIF rotation
+  } catch {
+    return res.status(400).json({ error: "That photo couldn't be read. Try a JPEG or PNG." });
+  }
+  const side = Math.min(img.width, img.height);
+  img.crop({ x: Math.floor((img.width - side) / 2), y: Math.floor((img.height - side) / 2), w: side, h: side });
+  const id = crypto.randomBytes(12).toString('base64url');
+  for (const size of ICON_SIZES) {
+    const buf = await img.clone().resize({ w: size, h: size }).getBuffer('image/png');
+    fs.writeFileSync(path.join(ICON_DIR, `${id}-${size}.png`), buf);
+  }
+  const name = iconName(req.body?.name);
+  await db.put('icons', id, { id, name, createdAt: Date.now() });
+  res.json({ id, name });
+});
+
+app.get('/icons/:id.webmanifest', (req, res) => {
+  const icon = isIconId(req.params.id) && db.get('icons', req.params.id);
+  if (!icon) return res.status(404).json({ error: 'Not found' });
+  const name = req.query.name ? iconName(String(req.query.name)) : icon.name; // renamed on the phone later
+  res.type('application/manifest+json').set('Cache-Control', 'public, max-age=3600').json({
+    name,
+    short_name: name,
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait',
+    background_color: '#0B1220',
+    theme_color: '#0B1220',
+    icons: [
+      { src: `/icons/${icon.id}-192.png`, sizes: '192x192', type: 'image/png' },
+      { src: `/icons/${icon.id}-512.png`, sizes: '512x512', type: 'image/png' },
+      { src: `/icons/${icon.id}-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  });
+});
+app.use('/icons', express.static(ICON_DIR, { index: false, dotfiles: 'deny', maxAge: '30d' }));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
 

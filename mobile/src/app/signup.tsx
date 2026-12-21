@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { CountryPicker } from '@/components/CountryPicker';
+import { SetupProgress } from '@/components/AppTour';
 import { GenderPicker } from '@/components/GenderPicker';
 import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import { HoldToSos } from '@/components/HoldToSos';
@@ -72,6 +73,7 @@ export default function SignUp() {
 
   return (
     <Screen>
+      {returning ? null : <SetupProgress step={1} />}
       <H1>{t(returning ? 'onb.finishSignUp' : 'signup.title')}</H1>
       <P muted>{t(returning ? 'onb.finishSignUpBody' : 'onb.accountHelp')}</P>
 

@@ -25,6 +25,9 @@ export function buildSosText(
   if (stations.length) {
     lines.push(t('sms.police'));
     stations.forEach((s, i) => lines.push(`${i + 1}. ${s.name} ${s.distanceKm}km${s.phone ? ` ${s.phone}` : ''}`));
+  } else if (location) {
+    // No station found: a map search for police around them, so contacts can still find one.
+    lines.push(t('sms.policeSearch', { link: `https://www.google.com/maps/search/police/@${location.lat.toFixed(6)},${location.lng.toFixed(6)},15z` }));
   }
   lines.push(t('sms.emergency', { number: [emergency.general, emergency.police].filter(Boolean).join(' / ') }));
   return lines.join('\n');

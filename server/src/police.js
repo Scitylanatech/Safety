@@ -69,3 +69,23 @@ export async function nearestStations(lat, lng, count = 3) {
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, count);
 }
+
+/** Google Maps search for police around a point: used when no station was found near someone. */
+export const policeSearchUrl = (l) => `https://www.google.com/maps/search/police/@${(+l.lat).toFixed(6)},${(+l.lng).toFixed(6)},15z`;
+
+/**
+ * The police part of an alert (text, email, WhatsApp): the nearest stations with their phone
+ * numbers, or a map search for police near them when none was found, then the police number
+ * where it differs from the general emergency one. `t` is an smsFor() translator.
+ */
+export function policeLines(t, inc, loc, emergency) {
+  const lines = [];
+  if (inc.stations?.length) {
+    lines.push(t('police'));
+    inc.stations.forEach((s, i) => lines.push(`${i + 1}. ${s.name} ${s.distanceKm}km${s.phone ? ` ${s.phone}` : ''}`));
+  } else if (loc) {
+    lines.push(t('policeSearch', { link: policeSearchUrl(loc) }));
+  }
+  if (inc.emergencyPolice && inc.emergencyPolice !== emergency) lines.push(t('policeLine', { number: inc.emergencyPolice }));
+  return lines;
+}

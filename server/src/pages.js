@@ -3,6 +3,7 @@
 
 import { iconLinks, markSvg } from './brand.js';
 import { pageFor } from './pageText.js';
+import { policeSearchUrl } from './police.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -150,6 +151,7 @@ export function incidentPage(inc, ride, watch) {
     watch ? `<li><strong>${esc(t('watch'))}</strong> ${esc(t(`sit.${watch.situation}`))}${watch.note ? `: ${esc(watch.note)}` : ''} <span class="muted">(${esc(watchWhen)})</span></li>` : '',
   ].join('');
   // The local emergency numbers the app sent; Nigeria's when the alert didn't say.
+  const lastPoint = inc.locations?.[inc.locations.length - 1];
   const numbers = inc.emergency ? [...new Set([inc.emergency, inc.emergencyPolice].filter(Boolean))] : ['112', '199'];
   const body = `
   <div class="banner ${inc.resolved ? 'ok' : ''}">${headline}</div>
@@ -163,7 +165,7 @@ export function incidentPage(inc, ride, watch) {
       .map((s) => `<li><strong>${esc(s.name)}</strong> · ${esc(s.distanceKm)} km<br>
         ${s.phone ? `<a class="btn" href="tel:${esc(s.phone)}">${esc(t('call', { phone: s.phone }))}</a>` : ''}
         <a class="btn" href="${mapsUrl(s)}">${esc(t('directions'))}</a></li>`)
-      .join('')}</ol>` : `<p class="muted">${esc(t('noPolice'))}</p>`}
+      .join('')}</ol>` : `<p class="muted">${esc(t('noPolice'))}</p>${lastPoint ? `<p><a class="btn" href="${policeSearchUrl(lastPoint)}">${esc(t('policeSearch'))}</a></p>` : ''}`}
     <p>${esc(t('lines'))} ${numbers.map((n) => `<a href="tel:${esc(n)}">${esc(n)}</a>`).join(' · ')}</p>
   </section>
 

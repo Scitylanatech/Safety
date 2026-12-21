@@ -4,6 +4,7 @@ import { useApp } from '@/state/AppStore';
 import { af } from './af';
 import { en, type Dict, type Key } from './en';
 import { fr } from './fr';
+import { pcm } from './pcm';
 import { setLang } from './locale';
 import { sn } from './sn';
 import { sw } from './sw';
@@ -14,6 +15,7 @@ export { LOCALES } from './locale';
 
 export const LANGS: { key: Lang; name: string }[] = [
   { key: 'en', name: 'English' },
+  { key: 'pcm', name: 'Naija Pidgin' },
   { key: 'fr', name: 'Français' },
   { key: 'sw', name: 'Kiswahili' },
   { key: 'zu', name: 'isiZulu' },
@@ -21,10 +23,10 @@ export const LANGS: { key: Lang; name: string }[] = [
   { key: 'sn', name: 'chiShona' },
 ];
 
-const DICTS: Record<Lang, Dict> = { en, fr, sw, zu, af, sn };
+const DICTS: Record<Lang, Dict> = { en, pcm, fr, sw, zu, af, sn };
 
 /** Language for speech recognition (code word). Shona isn't offered by phone recognisers, so it listens in English. */
-export const SPEECH_LOCALES: Record<Lang, string> = { en: 'en-US', fr: 'fr-FR', sw: 'sw-KE', zu: 'zu-ZA', af: 'af-ZA', sn: 'en-US' };
+export const SPEECH_LOCALES: Record<Lang, string> = { en: 'en-US', pcm: 'en-NG', fr: 'fr-FR', sw: 'sw-KE', zu: 'zu-ZA', af: 'af-ZA', sn: 'en-US' };
 
 function deviceLocale(): string {
   try {
@@ -34,10 +36,9 @@ function deviceLocale(): string {
   }
 }
 
-/** The phone's language if we support it, else English. */
+/** Language until the person picks one: always English, whatever the phone is set to. */
 export function deviceLang(): Lang {
-  const code = deviceLocale().toLowerCase().split(/[-_]/)[0];
-  return (LANGS.some((l) => l.key === code) ? code : 'en') as Lang;
+  return 'en';
 }
 
 /** The phone's region (e.g. "NG"), if it has one. */

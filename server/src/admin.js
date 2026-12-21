@@ -7,6 +7,8 @@ import express from 'express';
 import crypto from 'node:crypto';
 import * as db from './db.js';
 import { PUBLIC_BASE, iconLinks, markSvg } from './brand.js';
+import { policeLines } from './police.js';
+import { smsFor } from './smsText.js';
 import { CONTEXTS, EMERGENCY_TYPES, GENDERS, WATCH_SITUATIONS } from './emergency.js';
 import {
   MIN_PASSWORD,
@@ -54,6 +56,8 @@ const ago = (t) => {
   return `${Math.round(m / 1440)} days ago`;
 };
 const mapsUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
+/** Google Maps search for police around a point (for when our station list came back empty). */
+const policeSearchUrl = (l) => `https://www.google.com/maps/search/police/@${l.lat.toFixed(6)},${l.lng.toFixed(6)},15z`;
 const place = (l) => (l ? esc(l.address || `${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}`) : '<span class="muted">Unknown</span>');
 const DAY = 24 * 60 * 60_000;
 /** Start of the current month in Lagos time. */
@@ -512,7 +516,7 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
           ${contactsTable(incidentContacts(i), user, (n) => `/admin/incidents/${esc(i.id)}/whatsapp/${n}`)}
         </div>
         <div class="card"><h2 style="margin-top:0">Nearest police stations</h2>
-          ${i.stations?.length ? `<ol>${i.stations.map((s) => `<li>${esc(s.name)} · ${esc(s.distanceKm)} km ${s.phone ? `· <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''} · <a href="${mapsUrl(s)}" target="_blank" rel="noopener">map</a></li>`).join('')}</ol>` : '<p class="muted">None found.</p>'}
+          ${i.stations?.length ? `<ol>${i.stations.map((s) => `<li>${esc(s.name)} · ${esc(s.distanceKm)} km ${s.phone ? `· <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : ''} · <a href="${mapsUrl(s)}" target="_blank" rel="noopener">map</a></li>`).join('')}</ol>` : `<p class="muted">None found nearby.</p>${l ? `<p>📍 <a href="${policeSearchUrl(l)}" target="_blank" rel="noopener"><b>Search for police near ${esc(i.name)}'s live location on Google Maps</b></a><br><span class="muted">Uses their latest position (${esc(time(l.at))}). Reload this page to search from where they are now.</span></p>` : ''}`}
           ${!i.resolved && can(user, 'responder') ? `<h2>Close incident</h2><p class="muted">Use for false alarms or when the person is confirmed safe. Contacts are not texted.</p>
           <form method="post" action="/admin/incidents/${esc(i.id)}/close" onsubmit="return confirm('Close this SOS?')"><button class="danger">Close incident</button></form>` : ''}
         </div>
@@ -541,7 +545,11 @@ label.remember{display:flex;align-items:center;gap:8px;margin:0 0 14px;font-size
       i.type === 'missed_checkin'
         ? `missed a safety check-in on SafeNg at ${time(i.createdAt)}`
         : `raised an SOS on SafeNg at ${time(i.createdAt)}${i.type ? ` (${EMERGENCY_TYPES[i.type]})` : ''}`;
-    const text = `Hello${c.name ? ` ${c.name}` : ''}, this is the SafeNg safety team. ${i.name} listed you as an emergency contact and ${what}. Are you able to reach them, or do you know where they are? Live updates: ${base}/i/${i.id}`;
+    const { t } = smsFor({});
+    const last = lastLoc(i);
+    const emergency = i.emergency || '112';
+    const police = [...policeLines(t, i, last, emergency), t('emergency', { number: emergency })].join('\n');
+    const text = `Hello${c.name ? ` ${c.name}` : ''}, this is the SafeNg safety team. ${i.name} listed you as an emergency contact and ${what}. Are you able to reach them, or do you know where they are? Live updates: ${base}/i/${i.id}\n\n${police}`;
     await audit(res.locals.user, 'opened WhatsApp to SOS contact', `incident ${i.id}`, `${c.name || 'contact'} ${c.phone}`);
     res.redirect(`https://wa.me/${waDigits(c.phone)}?text=${encodeURIComponent(text)}`);
   });
