@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { sendLocation, sendRideLocation, sendWatchLocation } from '@/lib/api';
 import { ensureLocationPermission } from '@/lib/location';
 import type { GeoPoint } from '@/lib/types';
@@ -44,6 +45,13 @@ export function LiveLocation() {
   const key = target ? `${target.kind}:${target.id}` : '';
   // The server said this ride or watch is over (ended on another device, or before a server move).
   const gone = useRef(new Set<string>());
+  // Back on screen after being in the background: phones (iPhones especially) can quietly stop the
+  // location feed meanwhile, so start it again and send a fresh position straight away.
+  const [wake, setWake] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setWake((n) => n + 1));
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!target || gone.current.has(key)) return;
@@ -104,7 +112,7 @@ export function LiveLocation() {
       .catch(() => {});
     return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, wake]);
 
   return null;
 }
