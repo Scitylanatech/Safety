@@ -60,6 +60,18 @@ const publicUser = (u) => ({
 });
 
 /**
+ * What a sign-in on a new phone gets back: the saved backup, filled in with the name, gender and
+ * phone the account was registered with, so "Log in" works even before a backup was saved.
+ */
+const backupFor = (u) => {
+  const b = u.backup || {};
+  const name = b.name || u.name || '';
+  const phone = b.phone || u.phone;
+  if (!name && !phone && !b.contacts?.length) return null;
+  return { name, gender: b.gender || u.gender, phone, contacts: b.contacts || [], at: b.at || 0 };
+};
+
+/**
  * Attach this install to a signed-in account. If the person already has an account (e.g. a new
  * phone), fold this install into it; otherwise mark the install's own user as signed in.
  */
@@ -165,7 +177,7 @@ export function usersRouter(rateLimit) {
       u.google = google;
       u.googleLinkedAt ??= Date.now();
     });
-    res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: user.backup || null });
+    res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: backupFor(user) });
   });
 
   // Step 1 of email sign-in: email a 6-digit code. The reply never says whether an account exists.
@@ -238,7 +250,7 @@ export function usersRouter(rateLimit) {
       u.email = email;
       u.emailVerifiedAt ??= Date.now();
     });
-    res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: user.backup || null });
+    res.json({ userId: user.id, token: await tokenFor(user.id), user: publicUser(user), backup: backupFor(user) });
   });
 
   // Morning prayer email on/off.

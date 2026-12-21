@@ -67,12 +67,15 @@ const RAW: [string, string, string][] = [
 export const COUNTRIES: Country[] = RAW.map(([iso, name, dial]) => ({ iso, name, dial }));
 export const DEFAULT_COUNTRY = 'NG';
 
+// Where several countries share a dialling code, the one most people with it live in.
+const MAIN_FOR_DIAL: Record<string, string> = { '1': 'US', '44': 'GB', '39': 'IT', '7': 'RU', '262': 'RE', '212': 'MA' };
+
 /** The country a +number most likely belongs to (longest matching dialling code). */
 export function countryOfPhone(phone: string): string | undefined {
   const digits = phone.replace(/^\+/, '');
   let best: Country | undefined;
   for (const c of COUNTRIES) if (digits.startsWith(c.dial) && (!best || c.dial.length > best.dial.length)) best = c;
-  return best?.iso;
+  return best && (MAIN_FOR_DIAL[best.dial] ?? best.iso);
 }
 export const countryByIso = (iso?: string) => COUNTRIES.find((c) => c.iso === iso) ?? COUNTRIES.find((c) => c.iso === DEFAULT_COUNTRY)!;
 

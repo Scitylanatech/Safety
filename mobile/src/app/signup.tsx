@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { EmailSignIn } from '@/components/EmailSignIn';
 import { CountryPicker } from '@/components/CountryPicker';
 import { GenderPicker } from '@/components/GenderPicker';
@@ -14,7 +14,7 @@ import { accountFrom, signInWithGoogle, type SignInResult } from '@/lib/api';
 import { countryOfPhone, DEFAULT_COUNTRY, normalizePhone } from '@/lib/countries';
 import { uid } from '@/lib/util';
 import { MIN_CONTACTS, useApp } from '@/state/AppStore';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 
 /**
  * Create an account: name, phone number and a verified email. Nothing else in the app opens until
@@ -132,6 +132,11 @@ export default function SignUp() {
         {touched && !detailsOk ? <Banner tone="danger">{t('signup.missing')}</Banner> : null}
         {error ? <Banner tone="danger">{error}</Banner> : null}
       </Card>
+      {account.email ? null : (
+        <Link href="/login" replace style={{ textAlign: 'center' }}>
+          <Text style={{ color: colors.mint, fontWeight: '700' }}>{t('login.link')}</Text>
+        </Link>
+      )}
       <LegalLinks agree />
     </Screen>
   );

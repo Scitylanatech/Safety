@@ -102,6 +102,9 @@ export default function Welcome() {
           <FlashCards running={revealed} />
           <Button title={t('welcome.cta')} onPress={() => router.push('/signup')} style={{ marginTop: space(5) }} />
           <Text style={st.small}>{t('welcome.haveAccount')}</Text>
+          <Text accessibilityRole="link" onPress={() => router.push('/login')} style={st.login}>
+            {t('login.link')}
+          </Text>
           <View style={{ marginTop: space(4) }}>
             <InstallButton />
           </View>
@@ -201,6 +204,7 @@ function FlashCards({ running }: { running: boolean }) {
 }
 
 const st = StyleSheet.create({
+  login: { color: colors.mint, fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: space(4) },
   safe: { flex: 1, backgroundColor: colors.bg },
   page: { flexGrow: 1, width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: space(4), paddingTop: space(6), paddingBottom: space(8) },
   brand: { alignItems: 'center' },

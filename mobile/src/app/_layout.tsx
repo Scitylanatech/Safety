@@ -85,6 +85,7 @@ function Root() {
         <Stack.Screen name="index" options={{ title: 'SafeNg', headerTitle: () => <BrandTitle /> }} />
         <Stack.Screen name="welcome" options={{ headerShown: false }} />
         <Stack.Screen name="signup" options={{ title: t('signup.title') }} />
+        <Stack.Screen name="login" options={{ title: t('login.title') }} />
         <Stack.Screen name="download" options={{ title: t('nav.download') }} />
         <Stack.Screen name="donate" options={{ title: t('nav.donate') }} />
         <Stack.Protected guard={signedUp}>
