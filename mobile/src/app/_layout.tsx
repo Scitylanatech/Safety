@@ -5,6 +5,7 @@ import { ActivityIndicator, Image, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { UserSync } from '@/components/UserSync';
 import { NearbySync } from '@/components/NearbySync';
+import { LiveLocation } from '@/components/LiveLocation';
 import { PullToRefresh, RefreshButton } from '@/components/RefreshButton';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
@@ -69,6 +70,7 @@ function Root() {
       <CodeWordGuard />
       <UserSync />
       <NearbySync />
+      <LiveLocation />
       <PullToRefresh disabled={pathname === '/sos' || pathname === '/ride/new'} />
       <Stack
         screenOptions={{

@@ -623,6 +623,7 @@ export const en = {
   "signup.title": "Create your account",
   "signup.nameError": "Enter your full name.",
   "signup.missing": "Add your name and phone number above first.",
+  "live.on": "📍 Sharing your live location while SafeNg is open. Keep it on screen for the best updates.",
   'contacts.relation': 'Relationship (optional)',
   'contacts.relationPlaceholder': 'Sister, friend…',
   'contacts.add': 'Add contact',

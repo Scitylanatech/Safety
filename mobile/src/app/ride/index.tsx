@@ -8,6 +8,7 @@ import { HideScreenButton } from '@/components/QuizCover';
 import { QuizCard } from '@/components/QuizPlayer';
 import { Banner, Button, Card, H2, P, Screen, Toggle } from '@/components/ui';
 import { useT, type T } from '@/i18n';
+import { endRideOnServer } from '@/lib/api';
 import { syncRide } from '@/lib/rideUpload';
 import { openSmsComposer } from '@/lib/sos';
 import { formatTime, mapsLink } from '@/lib/util';
@@ -67,7 +68,10 @@ export default function RideScreen() {
 
       <Card>
         {ride.serverId ? (
-          <P muted>{t('ride.backedUp')}</P>
+          <>
+            <P muted>{t('ride.backedUp')}</P>
+            {active ? <P style={{ color: colors.mint, fontWeight: '600' }}>{t('live.on')}</P> : null}
+          </>
         ) : ride.uploadError ? (
           <>
             <P style={{ color: colors.amber }}>{t('ride.notBackedUp', { error: ride.uploadError })}</P>
@@ -112,7 +116,10 @@ export default function RideScreen() {
             onChange={(v) => app.updateRide({ listening: v })}
           />
           {ride.listening ? <VoiceStatus /> : null}
-          <Button title={t('ride.arrived')} variant="success" onPress={() => app.updateRide({ endedAt: Date.now(), listening: false })} />
+          <Button title={t('ride.arrived')} variant="success" onPress={() => {
+            if (ride.serverId) endRideOnServer(ride.serverId).catch(() => {});
+            app.updateRide({ endedAt: Date.now(), listening: false });
+          }} />
         </Card>
       ) : null}
 

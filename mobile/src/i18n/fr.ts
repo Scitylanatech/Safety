@@ -616,6 +616,7 @@ export const fr: Dict = {
   "signup.title": "Créez votre compte",
   "signup.nameError": "Entrez votre nom complet.",
   "signup.missing": "Ajoutez d'abord votre nom et votre numéro de téléphone ci-dessus.",
+  "live.on": "📍 Votre position est partagée en direct tant que SafeNg est ouvert. Gardez-le à l'écran pour de meilleures mises à jour.",
   'contacts.relation': 'Lien (facultatif)',
   'contacts.relationPlaceholder': 'Sœur, ami…',
   'contacts.add': 'Ajouter le contact',

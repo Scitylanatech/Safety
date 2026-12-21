@@ -82,6 +82,34 @@ function parseLocation(l) {
     at: Date.now(),
   };
 }
+/** Metres between two points. */
+const metres = (a, b) => {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+};
+const MAX_POINTS = 2000;
+/**
+ * Live location: add a point to a trail. A phone that has not moved (within its own accuracy, or 15 m)
+ * only refreshes the last point's time, so standing still for an hour doesn't fill the store.
+ */
+function addPoint(list, loc) {
+  if (!loc) return;
+  const last = list[list.length - 1];
+  if (last && metres(last, loc) < Math.max(15, Math.min(loc.accuracy || 0, 60)) && !loc.address) {
+    last.at = loc.at;
+    if (loc.accuracy && (!last.accuracy || loc.accuracy < last.accuracy)) last.accuracy = loc.accuracy;
+  } else list.push(loc);
+  if (list.length > MAX_POINTS) list.splice(1, list.length - MAX_POINTS); // keep the first point: where it started
+}
+/** What the contacts' page polls: the trail so far and whether sharing is still on. */
+const liveJson = (points, live, extra = {}) => ({
+  live,
+  points: (points || []).slice(-400).map((l) => ({ lat: l.lat, lng: l.lng, accuracy: l.accuracy, at: l.at })),
+  address: points?.[points.length - 1]?.address,
+  ...extra,
+});
+
 const parseJson = (s) => {
   try {
     return typeof s === 'string' ? JSON.parse(s) : s || {};
@@ -203,6 +231,22 @@ app.post('/api/rides', rateLimit(20, 60 * 60_000), upload.array('photos', 10), a
     notified = (await alertContacts({ contacts }, text.join('\n'), emailBits(t, 'subjRide', ride.name, url, false))).reached;
   }
   res.json({ id, url, notified });
+});
+
+// Live location during a shared ride, until the person taps "I've arrived".
+app.post('/api/rides/:id/location', rateLimit(1500, 60 * 60_000), async (req, res) => {
+  const ride = db.get('rides', req.params.id);
+  if (!ride || ride.endedAt) return res.status(404).json({ error: 'Ride not found or already ended' });
+  const loc = parseLocation(req.body);
+  await db.update('rides', ride.id, (x) => addPoint((x.locations ??= ride.startLocation ? [ride.startLocation] : []), loc));
+  res.json({ ok: true });
+});
+
+app.post('/api/rides/:id/end', rateLimit(60, 60 * 60_000), async (req, res) => {
+  const ride = db.get('rides', req.params.id);
+  if (!ride) return res.status(404).json({ error: 'Not found' });
+  if (!ride.endedAt) await db.update('rides', ride.id, (x) => void (x.endedAt = Date.now()));
+  res.json({ ok: true });
 });
 
 // ---------- plate reading ----------
@@ -400,16 +444,17 @@ app.post('/api/sos/:id/audio', rateLimit(240, 60 * 60_000), upload.single('audio
     // SOS clips are video with sound when the phone allows the camera, otherwise sound only.
     if (req.body.kind === 'video') i.audio.push({ file: fixVideoFile(req.file.filename), at: Date.now(), video: true });
     else i.audio.push({ file: fixAudioFile(req.file.filename), at: Date.now() });
-    if (loc) i.locations.push(loc);
+    addPoint(i.locations, loc);
   });
   res.json({ ok: true, count: inc.audio.length });
 });
 
-app.post('/api/sos/:id/location', rateLimit(240, 60 * 60_000), async (req, res) => {
+// Live location while the SOS is open (the app sends one as the phone moves, and a heartbeat when still).
+app.post('/api/sos/:id/location', rateLimit(1500, 60 * 60_000), async (req, res) => {
   const loc = parseLocation(req.body);
-  const inc = await db.update('incidents', req.params.id, (i) => void (loc && i.locations.push(loc)));
+  const inc = await db.update('incidents', req.params.id, (i) => addPoint(i.locations, loc));
   if (!inc) return res.status(404).json({ error: 'Not found' });
-  res.json({ ok: true });
+  res.json({ ok: true, live: !inc.resolved });
 });
 
 app.post('/api/sos/:id/resolve', async (req, res) => {
@@ -507,11 +552,22 @@ app.post('/api/watch/:id/checkin', rateLimit(120, 60 * 60_000), async (req, res)
   if (needsPaidPlan(deadline) && !isPaid(db.get('users', w.userId))) return planRefusal(res);
   await db.update('watches', w.id, (x) => {
     x.checkIns.push(Date.now());
-    if (loc) x.locations.push(loc);
+    addPoint(x.locations, loc);
     x.deadline = deadline;
   });
   await clearMissedAlert(w, req);
   res.json({ ok: true, deadline });
+});
+
+// Live location during a safety watch. After a missed check-in it also goes to that alert's page.
+app.post('/api/watch/:id/location', rateLimit(1500, 60 * 60_000), async (req, res) => {
+  const w = db.get('watches', req.params.id);
+  if (!w || w.endedAt) return res.status(404).json({ error: 'Watch not found or already ended' });
+  const loc = parseLocation(req.body);
+  await db.update('watches', w.id, (x) => addPoint(x.locations, loc));
+  const inc = w.incidentId && db.get('incidents', w.incidentId);
+  if (inc && !inc.resolved) await db.update('incidents', inc.id, (i) => addPoint(i.locations, loc));
+  res.json({ ok: true });
 });
 
 app.post('/api/watch/:id/end', rateLimit(60, 60 * 60_000), async (req, res) => {
@@ -667,6 +723,22 @@ app.get('/i/:id', (req, res) => {
   res.type('html').send(incidentPage(inc, inc.rideId && db.get('rides', inc.rideId), inc.watchId && db.get('watches', inc.watchId)));
 });
 
+// Polled by the live map on the contacts' pages. Same unguessable id as the page.
+app.get('/i/:id/live', (req, res) => {
+  const inc = db.get('incidents', req.params.id);
+  if (!inc) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
+  // When anything else on the page changes (a new recording, marked safe), the page reloads itself.
+  res.json(liveJson(inc.locations, !inc.resolved, { version: `${inc.audio.length}|${inc.resolved ? 1 : 0}|${inc.type || ''}` }));
+});
+
+app.get('/r/:id/live', (req, res) => {
+  const ride = db.get('rides', req.params.id);
+  if (!ride) return res.status(404).json({ error: 'Not found' });
+  res.set('Cache-Control', 'no-store');
+  res.json(liveJson(ride.locations || (ride.startLocation ? [ride.startLocation] : []), !ride.endedAt, { version: ride.endedAt ? 'ended' : 'on' }));
+});
+
 app.get('/r/:id', (req, res) => {
   const ride = db.get('rides', req.params.id);
   if (!ride) return res.status(404).send('Not found');
@@ -692,6 +764,9 @@ app.use(
 repairAudioFiles().catch((e) => console.error('[audio] repair failed:', e.message));
 
 // Logo images for emails, favicons and the admin dashboard.
+// The map library for the live-location pages, served from here so an emergency page never waits on
+// (or breaks because of) another site.
+app.use('/vendor/leaflet', express.static(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../node_modules/leaflet/dist'), { index: false, maxAge: '30d' }));
 app.use('/brand', express.static(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../public/brand'), { index: false, maxAge: '7d' }));
 
 app.get('/health', (_req, res) => res.json({ ok: true }));

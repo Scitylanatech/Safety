@@ -614,6 +614,7 @@ export const zu: Dict = {
   "signup.title": "Dala i-akhawunti yakho",
   "signup.nameError": "Faka igama lakho eligcwele.",
   "signup.missing": "Qala ngokufaka igama lakho nenombolo yakho yocingo ngenhla.",
+  "live.on": "📍 Indawo yakho yabiwa bukhoma uma i-SafeNg ivuliwe. Yigcine esikrinini ukuze ubuyekezo lube ngcono.",
   'contacts.relation': 'Ubudlelwano (akuphoqelekile)',
   'contacts.relationPlaceholder': 'Udadewethu, umngane…',
   'contacts.add': 'Engeza umuntu',

@@ -94,7 +94,11 @@ export async function uploadAudioChunk(incidentId: string, uri: string, index: n
   return request<{ ok: true }>(`/api/sos/${incidentId}/audio`, { method: 'POST', body: form }, 60000);
 }
 
-export const sendLocation = (incidentId: string, loc: GeoPoint) => request(`/api/sos/${incidentId}/location`, json(loc));
+export const sendLocation = (incidentId: string, loc: GeoPoint) => request(`/api/sos/${incidentId}/location`, json(loc), 10000);
+export const sendRideLocation = (rideId: string, loc: GeoPoint) => request(`/api/rides/${rideId}/location`, json(loc), 10000);
+export const sendWatchLocation = (watchId: string, loc: GeoPoint) => request(`/api/watch/${watchId}/location`, json(loc), 10000);
+/** Tell the server the ride is over, so the contacts' page says they arrived and stops the live map. */
+export const endRideOnServer = (rideId: string) => request(`/api/rides/${rideId}/end`, json({}), 10000);
 
 export const resolveSos = (incidentId: string) => request(`/api/sos/${incidentId}/resolve`, json({}));
 

@@ -614,6 +614,7 @@ export const af: Dict = {
   "signup.title": "Skep jou rekening",
   "signup.nameError": "Voer jou volle naam in.",
   "signup.missing": "Voeg eers jou naam en foonnommer hierbo by.",
+  "live.on": "📍 Jou regstreekse ligging word gedeel terwyl SafeNg oop is. Hou dit op die skerm vir die beste opdaterings.",
   'contacts.relation': 'Verhouding (opsioneel)',
   'contacts.relationPlaceholder': 'Suster, vriend…',
   'contacts.add': 'Voeg kontak by',

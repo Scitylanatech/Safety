@@ -286,6 +286,7 @@ function ActiveWatch({ watch }: { watch: Watch }) {
           {watch.listening ? t('watch.listeningSuffix') : ''}
         </P>
         {watch.listening ? <VoiceStatus /> : null}
+        {watch.serverId ? <P style={{ color: colors.mint, fontWeight: '600' }}>{t('live.on')}</P> : null}
       </Card>
 
       <HideScreenButton />

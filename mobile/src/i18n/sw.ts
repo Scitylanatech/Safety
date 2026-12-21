@@ -616,6 +616,7 @@ export const sw: Dict = {
   "signup.title": "Fungua akaunti yako",
   "signup.nameError": "Weka jina lako kamili.",
   "signup.missing": "Kwanza weka jina lako na nambari yako ya simu hapo juu.",
+  "live.on": "📍 Mahali ulipo panashirikiwa moja kwa moja SafeNg ikiwa wazi. Iache kwenye skrini kwa masasisho bora.",
   'contacts.relation': 'Uhusiano (si lazima)',
   'contacts.relationPlaceholder': 'Dada, rafiki…',
   'contacts.add': 'Ongeza mtu',

@@ -614,6 +614,7 @@ export const sn: Dict = {
   "signup.title": "Gadzira akaundi yako",
   "signup.nameError": "Isa zita rako rakazara.",
   "signup.missing": "Tanga waisa zita rako nenhamba yako yerunhare pamusoro.",
+  "live.on": "📍 Nzvimbo yauri iri kugoverwa ipapo ipapo SafeNg ichivhurwa. Isiye pascreen kuti ugadziridzwe zvakanaka.",
   'contacts.relation': 'Hukama (hazvimanikidzwe)',
   'contacts.relationPlaceholder': 'Hanzvadzi, shamwari…',
   'contacts.add': 'Wedzera munhu',

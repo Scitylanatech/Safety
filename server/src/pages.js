@@ -9,11 +9,12 @@ const esc = (s) =>
 
 const mapsUrl = (l) => `https://www.google.com/maps?q=${l.lat},${l.lng}`;
 
-export function layout(title, body, { refresh, lang = 'en', index = false } = {}) {
+export function layout(title, body, { refresh, noScriptRefresh, lang = 'en', index = false } = {}) {
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${index ? '' : '<meta name="robots" content="noindex,nofollow">'}
 ${refresh ? `<meta http-equiv="refresh" content="${refresh}">` : ''}
+${noScriptRefresh ? `<noscript><meta http-equiv="refresh" content="${noScriptRefresh}"></noscript>` : ''}
 <title>${esc(title)}</title>
 ${iconLinks}
 <style>
@@ -31,8 +32,94 @@ ${iconLinks}
   .grid figure{margin:0}.grid img{width:100%;border-radius:8px;display:block}
   figcaption,.muted{color:var(--muted);font-size:.85rem}
   li{margin-bottom:8px} audio{width:100%} video.clip{width:100%;max-width:480px;border-radius:10px;background:#000;display:block}
-  @media (prefers-color-scheme:dark){a.btn{background:#3ee6b5;color:#0b1220}}
+  .live-map{height:320px;border-radius:10px;margin:8px 0;z-index:0}
+  .live{color:#12b76a;font-weight:600}.stale{color:#b54708;font-weight:600}
+  @media (prefers-color-scheme:dark){a.btn{background:#3ee6b5;color:#0b1220}.stale{color:#fdb022}}
 </style></head><body><div class="brand">${markSvg(26)}safeng</div>${body}</body></html>`;
+}
+
+/**
+ * Live location: an OpenStreetMap map with the person's position, accuracy circle and trail. It polls
+ * `liveUrl` every few seconds and moves the marker; if anything else on the page changed (version), it
+ * reloads. Without JavaScript the page falls back to refreshing itself.
+ */
+function liveMap(points, { t, time, tz }, { liveUrl, live, version, endedText }) {
+  const last = points[points.length - 1];
+  const words = { liveNow: t('liveNow'), agoSec: t('agoSec'), agoMin: t('agoMin'), agoHr: t('agoHr'), stale: t('stale'), liveOff: t('liveOff') };
+  const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+  return `<section><h2>${esc(t(live ? 'liveTitle' : 'lastLoc'))}</h2>
+  ${endedText ? `<p class="muted">${endedText}</p>` : ''}
+  <p id="live-status" class="${live ? 'live' : 'muted'}">${last ? esc(live ? t('updated', { time: time(last.at) }) : t('liveOff')) : esc(t('noLoc'))}</p>
+  <div id="live-map" class="live-map" hidden></div>
+  <p id="live-addr">${last ? esc(last.address || `${last.lat}, ${last.lng}`) : ''}${last?.accuracy ? ` <span class="muted">· ±${Math.round(last.accuracy)} m</span>` : ''}</p>
+  <a class="btn" id="live-gmaps" href="${last ? mapsUrl(last) : '#'}" ${last ? '' : 'hidden'}>${esc(t('openMaps'))}</a>
+  ${live ? `<p class="muted">${esc(t('liveHint'))}</p>` : ''}
+  </section>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <script>
+  (function () {
+    var W = ${json(words)}, live = ${live ? 'true' : 'false'}, version = ${json(version)}, url = ${json(liveUrl)}, tz = ${json(tz)};
+    var pts = ${json(points.slice(-400).map((l) => [l.lat, l.lng, l.accuracy || 0, l.at]))};
+    var STALE = 2 * 60 * 1000, map, marker, circle, line, fitted = false, lastAt = 0;
+    var $ = function (id) { return document.getElementById(id); };
+    function fill(s, v) { for (var k in v) s = s.split('{' + k + '}').join(v[k]); return s; }
+    function ago(ms) { var s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? fill(W.agoSec, { n: s }) : s < 3600 ? fill(W.agoMin, { n: Math.round(s / 60) }) : fill(W.agoHr, { n: Math.round(s / 3600) }); }
+    function clock(at) { // the sender's local time, like every other time on this page
+      try { return new Date(at).toLocaleTimeString([], { timeZone: tz, hour: '2-digit', minute: '2-digit' }); }
+      catch (e) { return new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } }
+    function status() {
+      var el = $('live-status'); if (!el || !lastAt) return;
+      var old = Date.now() - lastAt > STALE;
+      el.className = !live ? 'muted' : old ? 'stale' : 'live';
+      el.textContent = !live ? W.liveOff : old ? fill(W.stale, { time: clock(lastAt) }) : fill(W.liveNow, { ago: ago(Date.now() - lastAt) });
+    }
+    var trail = [];
+    // Text, link and status work on their own; the map is drawn once its library has loaded.
+    function draw(list, address) {
+      if (!list.length) return;
+      trail = list;
+      var p = list[list.length - 1];
+      lastAt = p[3];
+      $('live-gmaps').hidden = false;
+      $('live-gmaps').href = 'https://www.google.com/maps?q=' + p[0] + ',' + p[1];
+      $('live-addr').textContent = (address || (p[0] + ', ' + p[1])) + (p[2] ? ' · ±' + Math.round(p[2]) + ' m' : '');
+      status();
+      drawMap();
+    }
+    function drawMap() {
+      if (!trail.length || !window.L) return;
+      var p = trail[trail.length - 1], ll = [p[0], p[1]], list = trail;
+      $('live-map').hidden = false;
+      if (!map) {
+        map = L.map('live-map', { scrollWheelZoom: false });
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+        line = L.polyline([], { color: '#d92d20', weight: 4, opacity: 0.6 }).addTo(map);
+        circle = L.circle(ll, { radius: 0, color: '#d92d20', weight: 1, fillOpacity: 0.12 }).addTo(map);
+        marker = L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: '#d92d20', fillOpacity: 1 }).addTo(map);
+      }
+      line.setLatLngs(list.map(function (q) { return [q[0], q[1]]; }));
+      marker.setLatLng(ll); circle.setLatLng(ll); circle.setRadius(p[2] || 0);
+      if (!fitted) { map.setView(ll, 16); fitted = true; }
+      else if (!map.getBounds().pad(-0.2).contains(ll)) map.panTo(ll); // follow them, but let people zoom and look around
+    }
+    function poll() {
+      fetch(url, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d) return;
+        if (d.version !== version) return location.reload(); // new recording, marked safe, ride ended…
+        live = d.live;
+        draw(d.points.map(function (q) { return [q.lat, q.lng, q.accuracy || 0, q.at]; }), d.address);
+      }).catch(function () {}).then(function () { if (live) setTimeout(poll, document.hidden ? 20000 : 5000); });
+    }
+    var lib = document.createElement('script');
+    lib.src = '/vendor/leaflet/leaflet.js';
+    lib.async = true;
+    lib.onload = drawMap;
+    document.head.appendChild(lib);
+    draw(pts, ${json(last?.address || '')});
+    setInterval(status, 1000);
+    if (live) setTimeout(poll, 5000);
+  })();
+  </script>`;
 }
 
 function photosHtml(photos = [], { t, time }) {
@@ -69,10 +156,7 @@ export function incidentPage(inc, ride, watch) {
   ${facts ? `<ul class="facts">${facts}</ul>` : ''}
   <p class="muted">${esc(t('started', { time: time(inc.createdAt) }))}</p>
 
-  <section><h2>${esc(t('lastLoc'))}</h2>
-    ${last ? `<p>${esc(last.address || `${last.lat}, ${last.lng}`)}<br><span class="muted">${esc(t('updated', { time: time(last.at) }))}${last.accuracy ? ` · ±${Math.round(last.accuracy)} m` : ''}</span></p>
-    <a class="btn" href="${mapsUrl(last)}">${esc(t('openMaps'))}</a>` : `<p class="muted">${esc(t('noLoc'))}</p>`}
-  </section>
+  ${liveMap(inc.locations, tr, { liveUrl: `/i/${inc.id}/live`, live: !inc.resolved, version: `${inc.audio.length}|${inc.resolved ? 1 : 0}|${inc.type || ''}` })}
 
   <section><h2>${esc(t('police'))}</h2>
     ${inc.stations?.length ? `<ol>${inc.stations
@@ -99,11 +183,11 @@ export function incidentPage(inc, ride, watch) {
     ${photosHtml(watch.photos.map((p) => ({ ...p, label: [t(`wkind.${p.kind}`), p.caption].filter(Boolean).join(': ') })), tr)}</details></section>` : ''}
 
   ${inc.locations.length > 1 ? `<section><h2>${esc(t('history'))}</h2><ol>${inc.locations
-    .slice()
+    .slice(-20) // the map shows the whole trail; the list only the latest places
     .reverse()
     .map((l) => `<li><a href="${mapsUrl(l)}">${esc(l.address || `${l.lat}, ${l.lng}`)}</a> <span class="muted">${esc(time(l.at))}</span></li>`)
     .join('')}</ol></section>` : ''}`;
-  return layout(t(missed ? 'titleMissed' : 'titleSos', { name: inc.name }), body, { refresh: inc.resolved ? undefined : 15, lang: tr.lang });
+  return layout(t(missed ? 'titleMissed' : 'titleSos', { name: inc.name }), body, { noScriptRefresh: inc.resolved ? undefined : 15, lang: tr.lang });
 }
 
 export function ridePage(ride) {
@@ -119,8 +203,14 @@ export function ridePage(ride) {
   <p class="muted">${from}</p>
   ${ride.plate ? `<p>${esc(t('plate'))} <strong>${esc(ride.plate)}</strong></p>` : ''}
   ${ride.notes ? `<p>${esc(ride.notes)}</p>` : ''}
+  ${liveMap(ride.locations || (ride.startLocation ? [ride.startLocation] : []), tr, {
+    liveUrl: `/r/${ride.id}/live`,
+    live: !ride.endedAt,
+    version: ride.endedAt ? 'ended' : 'on',
+    endedText: ride.endedAt ? esc(t('arrived', { name: ride.name, time: time(ride.endedAt) })) : '',
+  })}
   ${photosHtml(ride.photos, tr)}`;
-  return layout(t('titleRide', { name: ride.name }), body, { lang: tr.lang });
+  return layout(t('titleRide', { name: ride.name }), body, { noScriptRefresh: ride.endedAt ? undefined : 20, lang: tr.lang });
 }
 
 /** An SOS clip: a video player for video with sound, an audio player for sound only. */
