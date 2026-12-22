@@ -23,6 +23,16 @@ const STATS: { id: string; accent: string }[] = [
 ];
 const CARD_MS = 4500;
 
+// Example situations for the About section (texts in case.<id>.*). Illustrations, not real users.
+const CASES: { id: string; icon: string; accent: string }[] = [
+  { id: 'onechance', icon: '🚌', accent: colors.red },
+  { id: 'assault', icon: '🛡️', accent: '#F670C7' },
+  { id: 'roadrage', icon: '🚗', accent: colors.amber },
+  { id: 'kidnap', icon: '📍', accent: '#B692F6' },
+  { id: 'ride', icon: '🚕', accent: '#53B1FD' },
+  { id: 'report', icon: '⚠️', accent: colors.mint },
+];
+
 /** Landing page before sign-up: animated logo, then the statistics as flash cards, then the call to action. */
 export default function Welcome() {
   const t = useT();
@@ -108,6 +118,7 @@ export default function Welcome() {
           <View style={{ marginTop: space(4) }}>
             <InstallButton />
           </View>
+          <About />
           <Text style={st.sources}>{t('welcome.sources')}</Text>
           <Text
             accessibilityRole="link"
@@ -120,6 +131,35 @@ export default function Welcome() {
         </Animated.View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** About SafeNg: who we are, then example situations showing how the features help. */
+function About() {
+  const t = useT();
+  return (
+    <View style={st.about} accessibilityRole="summary">
+      <Text style={st.aboutTitle} accessibilityRole="header">{t('about.title')}</Text>
+      <Text style={st.aboutBody}>{t('about.body')}</Text>
+      <Text style={st.mission}>{t('about.mission')}</Text>
+      <Text style={[st.aboutTitle, { marginTop: space(6) }]} accessibilityRole="header">{t('cases.title')}</Text>
+      <Text style={st.caseNote}>{t('cases.note')}</Text>
+      {CASES.map((c) => {
+        const k = (f: string) => `case.${c.id}.${f}` as Key;
+        return (
+          <View key={c.id} style={[st.case, { borderLeftColor: c.accent }]}>
+            <View style={st.caseHead}>
+              <Text style={st.caseIcon} accessible={false}>{c.icon}</Text>
+              <Text style={[st.caseLabel, { color: c.accent }]}>{t(k('label'))}</Text>
+            </View>
+            <Text style={st.caseTitle}>{t(k('title'))}</Text>
+            <Text style={st.caseText}>{t(k('text'))}</Text>
+            <Text style={st.caseFeature}>{t(k('feature'))}</Text>
+          </View>
+        );
+      })}
+      <Button title={t('welcome.cta')} onPress={() => router.push('/signup')} style={{ marginTop: space(4) }} />
+    </View>
   );
 }
 
@@ -231,5 +271,17 @@ const st = StyleSheet.create({
   dots: { flexDirection: 'row', gap: space(2), marginTop: space(4) },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },
   small: { color: colors.muted, fontSize: 13, textAlign: 'center', marginTop: space(2) },
+  about: { marginTop: space(8), borderTopWidth: 1, borderTopColor: colors.border, paddingTop: space(6) },
+  aboutTitle: { color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  aboutBody: { color: colors.text, fontSize: 16, lineHeight: 24, marginTop: space(3) },
+  mission: { color: colors.mint, fontSize: 16, lineHeight: 23, fontWeight: '700', marginTop: space(3) },
+  caseNote: { color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: space(2), marginBottom: space(2) },
+  case: { backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 4, padding: space(4), marginTop: space(3) },
+  caseHead: { flexDirection: 'row', alignItems: 'center', gap: space(2) },
+  caseIcon: { fontSize: 20 },
+  caseLabel: { fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5, flexShrink: 1 },
+  caseTitle: { color: colors.text, fontSize: 18, fontWeight: '700', marginTop: space(2) },
+  caseText: { color: colors.text, fontSize: 15, lineHeight: 22, marginTop: space(1) },
+  caseFeature: { color: colors.muted, fontSize: 12, fontWeight: '600', marginTop: space(2) },
   sources: { color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: space(4), opacity: 0.8 },
 });
