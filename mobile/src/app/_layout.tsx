@@ -10,6 +10,8 @@ import { PullToRefresh, RefreshButton } from '@/components/RefreshButton';
 // Loaded at startup so the browser's one-time install event is never missed.
 import '@/lib/install';
 import '@/lib/mediaKeeper';
+// Registers the background location task at start-up (apps only; nothing on the web).
+import '@/lib/backgroundLocation';
 import { setGuardState, speechLocale, useCodeWordListener } from '@/hooks/useCodeWordListener';
 import { AppStoreProvider, isSignedUp, useApp } from '@/state/AppStore';
 import { SPEECH_LOCALES, useLang, useT } from '@/i18n';

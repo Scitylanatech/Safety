@@ -29,7 +29,10 @@
         "CAMERA",
         "RECORD_AUDIO",
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
       ]
     },
     "web": {
@@ -71,7 +74,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "SafeNg shares your location with your SOS contacts and finds the nearest police stations."
+          "locationWhenInUsePermission": "SafeNg shares your location with your SOS contacts and finds the nearest police stations.",
+          "locationAlwaysAndWhenInUsePermission": "During an SOS, a ride or a safety watch, SafeNg keeps sharing your live location with your SOS contacts even when the app is closed or your phone is locked. It stops when you are safe.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       [

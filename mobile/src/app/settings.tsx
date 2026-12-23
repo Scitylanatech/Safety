@@ -12,6 +12,7 @@ import { GenderPicker } from '@/components/GenderPicker';
 import { ShareCard } from '@/components/ShareCard';
 import { InstallButton } from '@/components/InstallButton';
 import { DiscreetIcon } from '@/components/DiscreetIcon';
+import { BackgroundLocationCard } from '@/components/BackgroundLocationCard';
 import { GoogleSignInButton, googleSignOutLocal } from '@/components/GoogleSignInButton';
 import { LanguageCountry } from '@/components/LanguageCountry';
 import { useT } from '@/i18n';
@@ -126,6 +127,8 @@ export default function Settings() {
         </View>
         <P muted>{t('set.voiceBody', { phrase: app.profile.codeWord, times: app.profile.codeRepeat ?? 1 })}</P>
       </Card>
+
+      <BackgroundLocationCard />
 
       <NearbyCard />
 

@@ -2,6 +2,8 @@ import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { sendLocation, sendRideLocation, sendWatchLocation } from '@/lib/api';
+import { askBackgroundLocation, askedBackgroundLocation, startBackgroundLocation, stopBackgroundLocation } from '@/lib/backgroundLocation';
+import { useT } from '@/i18n';
 import { ensureLocationPermission } from '@/lib/location';
 import type { GeoPoint } from '@/lib/types';
 import { useApp } from '@/state/AppStore';
@@ -29,11 +31,16 @@ const MOVED_M = 20;
 /**
  * Live location, no UI. While an SOS is open, a shared ride is under way or a safety watch is on, the
  * phone's position goes to the server as it moves, and the contacts' page shows it on a live map. An SOS
- * wins over a ride, and a ride over a watch. Works while SafeNg is open (on the web, browsers stop
- * location in the background; the contacts' page then says it is no longer updating).
+ * wins over a ride, and a ride over a watch.
+ *
+ * In the Android and iOS apps, with background location allowed, sharing goes on when SafeNg is closed
+ * or the phone is locked (lib/backgroundLocation). Otherwise, and always on the web, it works while
+ * SafeNg is open (browsers stop location in the background; the contacts' page then says it is no
+ * longer updating).
  */
 export function LiveLocation() {
-  const { incident, ride, watch } = useApp();
+  const t = useT();
+  const { incident, ride, watch, loaded } = useApp();
   const target: Target | undefined =
     incident && !incident.resolvedAt && incident.serverId
       ? { kind: 'sos', id: incident.serverId }
@@ -54,7 +61,11 @@ export function LiveLocation() {
   }, []);
 
   useEffect(() => {
-    if (!target || gone.current.has(key)) return;
+    if (!target || gone.current.has(key)) {
+      // Wait until the saved state has loaded, so reopening the app doesn't stop sharing that is on.
+      if (loaded) stopBackgroundLocation();
+      return;
+    }
     const { minGap, beat, accuracy } = TIMING[target.kind];
     let stopped = false;
     let sub: Location.LocationSubscription | undefined;
@@ -103,8 +114,26 @@ export function LiveLocation() {
       sub?.remove();
     }
 
+    // Apps: share in the background if allowed. For a ride or watch, explain and ask once; never in the
+    // middle of an SOS. On the web this resolves false straight away and nothing changes.
+    const background = async () => {
+      if (target.kind !== 'sos' && !(await askedBackgroundLocation()))
+        await askBackgroundLocation({ title: t('bg.askTitle'), body: t('bg.askBody'), allow: t('bg.allow'), notNow: t('bg.notNow') });
+      return startBackgroundLocation(target, { title: t('bg.noticeTitle'), body: t(`bg.notice.${target.kind}`) });
+    };
+
     ensureLocationPermission()
-      .then((ok) => (ok && !stopped ? Location.watchPositionAsync({ accuracy, timeInterval: minGap, distanceInterval: 10 }, onFix) : undefined))
+      .then(async (ok) => {
+        if (!ok || stopped) return undefined;
+        // Background sharing also covers the time on screen, so the on-screen feed isn't needed.
+        // A fresh position still goes out at once (the heartbeat timer below).
+        if (await background()) {
+          clearInterval(timer);
+          Location.getCurrentPositionAsync({ accuracy }).then(onFix, () => {});
+          return undefined;
+        }
+        return stopped ? undefined : Location.watchPositionAsync({ accuracy, timeInterval: minGap, distanceInterval: 10 }, onFix);
+      })
       .then((s) => {
         if (stopped) s?.remove();
         else sub = s;
@@ -112,7 +141,7 @@ export function LiveLocation() {
       .catch(() => {});
     return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, wake]);
+  }, [key, wake, loaded]);
 
   return null;
 }
